@@ -1222,7 +1222,7 @@
       .account-v24__notice { margin: 0 0 16px; padding: 14px 16px; border: 1px solid rgba(96,165,250,.42); border-radius: 12px; background: rgba(23,70,122,.28); color: #e8f4ff; font-size: 14px; line-height: 1.5; }
       .account-v24__notice.is-success { border-color: rgba(72,211,163,.48); background: rgba(16,111,82,.24); color: #cffff0; }
       .account-v24__notice.is-error { border-color: rgba(248,113,113,.52); background: rgba(127,29,29,.25); color: #ffe0e0; }
-      .account-v24__notice.is-warning { border-color: rgba(251,191,36,.48); background: rgba(120,75,12,.24); color: #ffedbd; }
+      .account-v24__notice.is-warning { border-color: rgba(250,204,21,.62); background: linear-gradient(135deg, rgba(245,158,11,.22), rgba(234,179,8,.14)); color: #fef08a; box-shadow: 0 4px 18px rgba(245,158,11,.10); }
       .account-v24__summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:16px; }
       .account-v24__summary > div { min-width:0; padding:13px; border:1px solid rgba(118,167,211,.25); border-radius:12px; background:rgba(7,25,48,.46); }
       .account-v24__summary span, .account-v24__detail-label { display:block; color:rgba(207,225,242,.86); font-size:14px; }
