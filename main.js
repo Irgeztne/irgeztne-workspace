@@ -3603,6 +3603,7 @@ app.whenReady().then(async () => {
             const target = String(url || '').trim();
             const parsed = new URL(target);
 
+            if (parsed.protocol === 'mailto:') { shell.openExternal(parsed.href).catch(() => {}); return { action: 'deny' }; }
             if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
               setTimeout(() => {
                 try {

@@ -3,20 +3,32 @@
 
   var LINKS = {
     website: {
-      url: 'https://irgeztne.com/',
+      url: 'https://irgeztne.com',
       title: 'IRGEZTNE'
     },
+    docs: {
+      url: 'https://irgeztne.com/docs',
+      title: 'IRGEZTNE Documentation'
+    },
     updates: {
-      url: 'https://irgeztne.com/download.html',
+      url: 'https://irgeztne.com/download',
       title: 'IRGEZTNE Latest Version'
     },
     releases: {
-      url: 'https://irgeztne.com/releases.html',
+      url: 'https://irgeztne.com/releases',
       title: 'IRGEZTNE Releases'
     },
     github: {
       url: 'https://github.com/Irgeztne/irgeztne-workspace',
       title: 'IRGEZTNE GitHub'
+    },
+    report: {
+      url: 'https://irgeztne.com/contact?type=bug',
+      title: 'IRGEZTNE Support'
+    },
+    about: {
+      url: 'https://irgeztne.com/about',
+      title: 'About IRGEZTNE'
     }
   };
 
@@ -301,7 +313,7 @@
 
   function checkLatestReleaseSilently() {
     try {
-      fetch('https://github.com', {
+      fetch('https://api.github.com/repos/Irgeztne/irgeztne-workspace/releases/latest', {
         headers: { 'Accept': 'application/vnd.github+json' }
       })
         .then(function (r) { return r.ok ? r.json() : null; })
@@ -337,6 +349,7 @@
       backupButton.setAttribute('aria-label', t('backup'));
     }
     setButtonText('[data-topbar-link="website"]', t('website'));
+    setButtonText('[data-topbar-link=\"docs\"]', t('docs'));
     setButtonText('[data-topbar-link="updates"]', t('updates'));
     setButtonText('[data-topbar-link="releases"]', t('releases'));
     setButtonText('[data-topbar-link="github"]', t('github'));
