@@ -719,8 +719,10 @@ function getIRGEZTNEIdentityAccountController() {
       fetchImpl: (...args) => net.fetch(...args),
       getIdentityController: getIRGEZTNEIdentityController,
       getLegacyAccountStatus: () => getIRGEZTNEAccountDesktopController().getStatus(),
-      identityApiBase: process.env.IRGEZTNE_IDENTITY_API_URL || '',
-      accountApiBase: process.env.IRGEZTNE_ACCOUNT_API_URL || ''
+      identityApiBase: process.env.IRGEZTNE_IDENTITY_API_URL || 'https://irgeztne-identity-staging.irgeztne.workers.dev',
+      accountApiBase: process.env.IRGEZTNE_ACCOUNT_API_URL || 'https://account-staging.irgeztne.com',
+      serviceEnvironment: process.env.IRGEZTNE_IDENTITY_SERVICE_ENVIRONMENT || 'staging',
+      allowNewAccount: true
     });
   }
   return irgeztneIdentityAccountController;

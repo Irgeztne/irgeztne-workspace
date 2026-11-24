@@ -22,6 +22,8 @@
   let accountUiNotice = null;
   let recoveryDraftPhrase = '';
   let recoveryPhraseVisible = false;
+  let recoveryReprovisionOpen = false;
+  let recoveryAckChecked = false;
 
   function lang() {
     const raw = String(
@@ -282,7 +284,7 @@
         'Profile changes are unavailable in the current Account state.'
       )
     };
-    return messages[code] || String(fallback || t('Операцию не удалось выполнить.', 'The operation could not be completed.'));
+    const baseMsg = messages[code] || String(fallback || t('Операцию не удалось выполнить.', 'The operation could not be completed.')); const detail = code ? ' [' + code + '] ' + String(result && result.message || '') : ''; return messages[code] ? baseMsg : (baseMsg + detail);
   }
 
   function setAccountNotice(kind, message) {
@@ -326,7 +328,7 @@
     if (message) setAccountNotice(String(result && result.code || '') === 'ACCOUNT_NETWORK_NOT_CONFIGURED' ? 'warning' : 'error', message);
     if (result && result.ok !== false) {
       cachedIdentityAccountStatus = result;
-      setAccountNotice('success', t('Account подключён к этой установке Workspace.', 'Account connected to this Workspace installation.'));
+      setAccountNotice('success', t('Аккаунт подключён к этой установке Workspace.', 'Account connected to this Workspace installation.'));
     }
     await refreshIdentityAccountStatus(false);
     renderAccountSurface();
@@ -345,7 +347,7 @@
     if (message) setAccountNotice(String(result && result.code || '') === 'ACCOUNT_NETWORK_NOT_CONFIGURED' ? 'warning' : 'error', message);
     if (result && result.ok !== false) {
       cachedIdentityAccountStatus = result;
-      setAccountNotice('success', t('Состояние Account обновлено.', 'Account status updated.'));
+      setAccountNotice('success', t('Состояние Аккаунт обновлено.', 'Account status updated.'));
     }
     syncPublicIdentityFromAccountStatus();
     return result;
@@ -398,7 +400,7 @@
       cachedIdentityAccountStatus = result;
       syncPublicIdentityFromAccountStatus();
       accountSurfaceView = 'profile';
-      setAccountNotice('success', t('Account отключён только от этой установки. Identity и профиль сохранены.', 'Account disconnected from this installation only. Identity and profile are preserved.'));
+      setAccountNotice('success', t('Аккаунт отключён только от этой установки. Идентификация и профиль сохранены.', 'Account disconnected from this installation only. Identity and profile are preserved.'));
     }
     return result;
   }
@@ -433,7 +435,7 @@
       'Could not create the local IRGEZTNE Identity.'
     ));
     if (message) setAccountNotice('error', message);
-    if (result && result.ok !== false) setAccountNotice('success', t('Защищённая Identity создана на этом устройстве.', 'Protected Identity created on this device.'));
+    if (result && result.ok !== false) setAccountNotice('success', t('Защищённая Идентификация создана на этом устройстве.', 'Protected Identity created on this device.'));
     await refreshIdentityAccountStatus(false);
     renderAccountSurface();
     renderMenu(menuAnchor);
@@ -774,9 +776,9 @@
 
     accountButtons().forEach((btn) => {
       btn.classList.toggle('is-connected', connected);
-      btn.setAttribute('title', t('Аккаунт — в разработке (скоро)', 'Account — in development (soon)'));
-      btn.style.cursor = 'default';
-      btn.style.opacity = '0.75';
+      btn.setAttribute('title', title);
+      btn.style.cursor = 'pointer';
+      btn.style.opacity = '1';
       const oldBadge = btn.querySelector('.ir-acc-soon-badge');
       if (oldBadge) oldBadge.remove();
       btn.setAttribute('aria-label', title);
@@ -1229,6 +1231,10 @@
       .account-v24__field-hint { display:block; margin-top:7px; color:rgba(205,223,240,.84); font-size:14px; font-weight:400; line-height:1.5; }
       .account-v24__recovery-phrase { min-height:106px; resize:none; letter-spacing:.02em; }
       .account-v24__recovery-tools { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+      .account-v24__recovery-tools button { padding:8px 13px; border-radius:10px; border:1px solid rgba(118,167,211,.36); background:rgba(13,38,70,.85); color:#e6f2ff; font-size:13px; font-weight:600; cursor:pointer; transition:background .15s, border-color .15s; }
+      .account-v24__recovery-tools button:hover:not(:disabled) { background:rgba(24,62,110,.95); border-color:rgba(130,192,248,.65); }
+      .account-v24__recovery-tools button[data-account-surface-action="recovery-download"] { border-color:rgba(56,189,248,.65); background:rgba(14,116,144,.38); color:#7dd3fc; }
+      .account-v24__recovery-tools button[data-account-surface-action="recovery-download"]:hover:not(:disabled) { background:rgba(14,116,144,.58); color:#e0f2fe; }
       .account-v24__check { display:flex; gap:9px; align-items:flex-start; margin-top:14px; color:#dfedfa; font-size:15px; font-weight:500; }
       .account-v24__check input { width:auto; margin:2px 0 0; accent-color:#56d7b1; }
       .account-v24__service-state { display:block; margin-top:3px; color:rgba(205,224,242,.86); font-size:14px; }
@@ -1303,7 +1309,7 @@
     if (!window.crypto || typeof window.crypto.getRandomValues !== 'function') {
       throw new Error('SECURE_RANDOM_UNAVAILABLE');
     }
-    const random = new Uint8Array(18);
+    const random = new Uint8Array(8);
     window.crypto.getRandomValues(random);
     return Array.from(random, (value) => RECOVERY_WORDS[value & 127]).join('-');
   }
@@ -1352,21 +1358,21 @@
     const tested = Boolean(identity.recovery_restore_tested);
     let body = '<p>' + escapeHtml(
       tested
-        ? t('Пакет восстановления проверен. Его можно использовать для возвращения к тому же Account после потери устройства или переустановки системы.', 'The Recovery package is verified. It can return you to the same Account after device loss or system reinstallation.')
+        ? t('Пакет восстановления проверен. Его можно использовать для возвращения к тому же Аккаунт после потери устройства или переустановки системы.', 'The Recovery package is verified. It can return you to the same Account after device loss or system reinstallation.')
         : provisioned
           ? t('Пакет восстановления сохранён. Выполните безопасную проверку, чтобы убедиться, что файл и фраза подходят друг к другу.', 'The Recovery package is saved. Run the safe check to confirm that the file and phrase work together.')
           : t('Workspace создаст стойкую фразу и зашифрованный файл восстановления. Сохраните их отдельно от этого компьютера. IRGEZTNE не получает эту фразу.', 'Workspace will create a strong phrase and an encrypted Recovery file. Store them separately from this computer. IRGEZTNE never receives this phrase.')
     ) + '</p>';
 
-    if (!provisioned && allowProvision) {
+    if ((!provisioned || recoveryReprovisionOpen) && allowProvision) {
       let phrase = '';
       try { phrase = ensureRecoveryDraftPhrase(); }
       catch (_) { phrase = ''; }
-      body += '<label class="account-v24__field">' + escapeHtml(t('Фраза восстановления', 'Recovery phrase')) +
+      body += '<div class="account-v24__notice is-info" style="margin-top:12px;">' + escapeHtml(t('Скачайте фразу из 8 слов (.txt) на отдельную флешку, а файл восстановления (.json) сохраните на другой накопитель.', 'Download the 8-word phrase (.txt) to a separate USB drive, and save the Recovery file (.json) to another drive.')) + '</div>' + '<label class="account-v24__field">' + escapeHtml(t('Фраза восстановления', 'Recovery phrase')) +
         '<textarea readonly class="account-v24__recovery-phrase" data-account-recovery-input="provision" autocomplete="off" spellcheck="false" aria-label="' + escapeHtml(t('Фраза восстановления', 'Recovery phrase')) + '">' + escapeHtml(recoveryPhraseVisible ? phrase : phrase.replace(/[a-z]/g, '•')) + '</textarea>' +
-        '<span class="account-v24__field-hint">' + escapeHtml(t('18 случайных слов · около 126 бит энтропии · фраза не сохраняется в Workspace', '18 random words · about 126 bits of entropy · the phrase is not stored by Workspace')) + '</span></label>' +
-        '<div class="account-v24__recovery-tools"><button type="button" data-account-surface-action="recovery-toggle">' + escapeHtml(recoveryPhraseVisible ? t('Скрыть фразу', 'Hide phrase') : t('Показать фразу', 'Show phrase')) + '</button><button type="button" data-account-surface-action="recovery-copy" ' + (phrase ? '' : 'disabled') + '>' + escapeHtml(t('Копировать', 'Copy')) + '</button><button type="button" data-account-surface-action="recovery-generate">' + escapeHtml(t('Создать новую фразу', 'Generate a new phrase')) + '</button></div>' +
-        '<label class="account-v24__check"><input type="checkbox" data-account-recovery-ack /><span>' + escapeHtml(t('Я сохранил(а) фразу отдельно и понимаю, что IRGEZTNE не сможет восстановить её за меня.', 'I saved the phrase separately and understand that IRGEZTNE cannot recover it for me.')) + '</span></label>' +
+        '<span class="account-v24__field-hint">' + escapeHtml(t('8 случайных слов · 56 бит энтропии + scrypt · фраза не сохраняется в Workspace', '8 random words · 56 bits of entropy + scrypt · the phrase is not stored by Workspace')) + '</span></label>' +
+        '<div class="account-v24__recovery-tools"><button type="button" data-account-surface-action="recovery-toggle">' + escapeHtml(recoveryPhraseVisible ? t('Скрыть фразу', 'Hide phrase') : t('Показать фразу', 'Show phrase')) + '</button><button type="button" data-account-surface-action="recovery-copy" ' + (phrase ? '' : 'disabled') + '>' + escapeHtml(t('Копировать', 'Copy')) + '</button><button type="button" data-account-surface-action="recovery-download">' + escapeHtml(t('Скачать (.txt)', 'Download (.txt)')) + '</button><button type="button" data-account-surface-action="recovery-generate">' + escapeHtml(t('Создать новую фразу', 'Generate a new phrase')) + '</button></div>' +
+        '<label class="account-v24__check"><input type="checkbox" data-account-recovery-ack ' + (recoveryAckChecked ? 'checked' : '') + ' /><span>' + escapeHtml(t('Я сохранил(а) фразу отдельно и понимаю, что IRGEZTNE не сможет восстановить её за меня.', 'I saved the phrase separately and understand that IRGEZTNE cannot recover it for me.')) + '</span></label>' +
         '<div class="account-page-v1__actions" style="margin-top:12px;"><button type="button" class="is-primary" data-account-surface-action="identity-recovery-provision" ' + (phrase ? '' : 'disabled') + '>' + escapeHtml(t('Сохранить файл восстановления', 'Save Recovery file')) + '</button></div>';
       return body;
     }
@@ -1374,7 +1380,7 @@
     if (provisioned && allowTest) {
       body += '<label class="account-v24__field">' + escapeHtml(t('Фраза сохранённого файла', 'Saved file recovery phrase')) +
         recoveryPasswordField('test', t('Введите сохранённую фразу', 'Enter the saved phrase'), 'current-password') + '</label>' +
-        '<div class="account-page-v1__actions" style="margin-top:12px;"><button type="button" class="is-primary" data-account-surface-action="identity-recovery-test">' + escapeHtml(t('Проверить файл восстановления', 'Test Recovery file')) + '</button></div>';
+        '<div class="account-page-v1__actions" style="margin-top:12px;"><button type="button" class="is-primary" data-account-surface-action="identity-recovery-test">' + escapeHtml(t('Проверить файл восстановления', 'Test Recovery file')) + '</button><button type="button" data-account-surface-action="recovery-reprovision-open">' + escapeHtml(t('Создать новую фразу и файл', 'Create new phrase & file')) + '</button></div>';
     }
     return body;
   }
@@ -1435,9 +1441,9 @@
               '<span class="account-v24__field-hint">' + escapeHtml(t('3–30 символов: латинские буквы, цифры и _. Между изменениями действует период ожидания.', '3–30 characters: letters, digits and _. A waiting period applies between changes.')) + '</span>' +
               '<div class="account-v24__actions"><button type="button" class="is-primary" data-account-surface-action="identity-profile-save" ' + (accountActive ? '' : 'disabled') + '>' + escapeHtml(t('Сохранить изменения', 'Save changes')) + '</button></div>' +
             '</section>' +
-            '<section class="account-v24__panel account-v24__contact-card"><div class="account-v24__card-title">' + accountIcon('chat') + '<div><h2>' + escapeHtml(t('Контактная информация', 'Contact information')) + '</h2><p>' + escapeHtml(t('Приватные данные только для важных сообщений Account.', 'Private data used only for important Account messages.')) + '</p></div></div>' +
+            '<section class="account-v24__panel account-v24__contact-card"><div class="account-v24__card-title">' + accountIcon('chat') + '<div><h2>' + escapeHtml(t('Контактная информация', 'Contact information')) + '</h2><p>' + escapeHtml(t('Приватные данные только для важных сообщений Аккаунт.', 'Private data used only for important Account messages.')) + '</p></div></div>' +
               '<div class="account-v24__data-row"><span>Email</span><strong>' + escapeHtml(contactEmail || t('Не добавлен', 'Not added')) + '</strong></div>' +
-              '<p class="account-v24__muted">' + escapeHtml(t('Email не показывается публично. Для входа и восстановления используется Identity.', 'Email is not public. Identity is used for sign-in and recovery.')) + '</p>' +
+              '<p class="account-v24__muted">' + escapeHtml(t('Email не показывается публично. Для входа и восстановления используется Идентификация.', 'Email is not public. Identity is used for sign-in and recovery.')) + '</p>' +
             '</section>' +
           '</div>' +
           '<div class="account-v24__card-grid is-four">' +
@@ -1446,53 +1452,53 @@
             '<section class="account-v24__panel account-v24__mini-card"><div class="account-v24__card-title">' + accountIcon('security') + '<div><h2>' + escapeHtml(t('Безопасность', 'Security')) + '</h2><p>' + escapeHtml(secure.available ? t('Защищённое хранилище доступно', 'Protected storage is available') : t('Защищённое хранилище недоступно', 'Protected storage is unavailable')) + '</p></div></div><button type="button" class="account-v24__text-link" data-account-surface-view="security">' + escapeHtml(t('Открыть безопасность', 'Open Security')) + '</button></section>' +
             '<section class="account-v24__panel account-v24__mini-card"><div class="account-v24__card-title">' + accountIcon('recovery') + '<div><h2>' + escapeHtml(t('Восстановление', 'Recovery')) + '</h2><p>' + escapeHtml(recoveryLabel) + '</p></div></div><button type="button" class="account-v24__text-link" data-account-surface-view="recovery">' + escapeHtml(t('Открыть восстановление', 'Open Recovery')) + '</button></section>' +
           '</div>' +
-          '<section class="account-v24__privacy-note">' + accountIcon('security') + '<div><strong>' + escapeHtml(t('Профиль приватен по умолчанию', 'Profile is private by default')) + '</strong><span>' + escapeHtml(t('Файлы, Проекты, Офис, Заметки, Задачи, Инструменты и локальная Веб-студия не требуют входа. Синхронизация Account не публикует профиль и не загружает локальные файлы Workspace.', 'Files, Projects, Office, Notes, Tasks, Tools and local Web Studio do not require sign-in. Account synchronization does not publish the profile or upload local Workspace files.')) + '</span></div></section>';
+          '<section class="account-v24__privacy-note">' + accountIcon('security') + '<div><strong>' + escapeHtml(t('Профиль приватен по умолчанию', 'Profile is private by default')) + '</strong><span>' + escapeHtml(t('Файлы, Проекты, Офис, Заметки, Задачи, Инструменты и локальная Веб-студия не требуют входа. Синхронизация Аккаунт не публикует профиль и не загружает локальные файлы Workspace.', 'Files, Projects, Office, Notes, Tasks, Tools and local Web Studio do not require sign-in. Account synchronization does not publish the profile or upload local Workspace files.')) + '</span></div></section>';
       } else if (accountSurfaceView === 'identity') {
-        content = accountSectionHeader('identity', t('Идентификация', 'Identification'), t('Как Workspace подтверждает ваш Account и сохраняет его непрерывность.', 'How Workspace proves your Account and preserves its continuity.')) +
-          '<section class="account-v24__hero-status is-ok"><span class="account-v24__hero-icon">' + accountIcon('identity') + '</span><div><h2>' + escapeHtml(t('Идентификация активна', 'Identification is active')) + '</h2><p>' + escapeHtml(t('Ваша локальная криптографическая Identity готова к сетевым действиям.', 'Your local cryptographic Identity is ready for online actions.')) + '</p></div>' + statusPill(t('Всё в порядке', 'All good'), 'ok') + '</section>' +
+        content = accountSectionHeader('identity', t('Идентификация', 'Identification'), t('Как Workspace подтверждает ваш Аккаунт и сохраняет его непрерывность.', 'How Workspace proves your Account and preserves its continuity.')) +
+          '<section class="account-v24__hero-status is-ok"><span class="account-v24__hero-icon">' + accountIcon('identity') + '</span><div><h2>' + escapeHtml(t('Идентификация активна', 'Identification is active')) + '</h2><p>' + escapeHtml(t('Ваша локальная криптографическая Идентификация готова к сетевым действиям.', 'Your local cryptographic Identity is ready for online actions.')) + '</p></div>' + statusPill(t('Всё в порядке', 'All good'), 'ok') + '</section>' +
           '<div class="account-v24__card-grid">' +
-            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('profile') + '<div><h2>' + escapeHtml(t('Связь с аккаунтом', 'Account link')) + '</h2><p>' + escapeHtml(t('Identity относится к этому же Account.', 'Identity belongs to this same Account.')) + '</p></div></div><div class="account-v24__data-row"><span>' + escapeHtml(t('IRGEZTNE Account', 'IRGEZTNE Account')) + '</span>' + accountStatusDot(accountActive ? t('Связан', 'Linked') : t('Ограничен', 'Limited'), accountStatusKind) + '</div><button type="button" class="account-v24__text-link" data-account-surface-view="profile">' + escapeHtml(t('Открыть профиль', 'Open profile')) + '</button></section>' +
-            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('refresh') + '<div><h2>' + escapeHtml(t('Непрерывность идентичности', 'Identity continuity')) + '</h2><p>' + escapeHtml(t('Та же Identity сохраняется после корректного восстановления.', 'The same Identity is preserved after a valid Recovery.')) + '</p></div></div>' +
+            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('profile') + '<div><h2>' + escapeHtml(t('Связь с аккаунтом', 'Account link')) + '</h2><p>' + escapeHtml(t('Идентификация относится к этому же Аккаунт.', 'Identity belongs to this same Account.')) + '</p></div></div><div class="account-v24__data-row"><span>' + escapeHtml(t('IRGEZTNE Аккаунт', 'IRGEZTNE Account')) + '</span>' + accountStatusDot(accountActive ? t('Связан', 'Linked') : t('Ограничен', 'Limited'), accountStatusKind) + '</div><button type="button" class="account-v24__text-link" data-account-surface-view="profile">' + escapeHtml(t('Открыть профиль', 'Open profile')) + '</button></section>' +
+            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('refresh') + '<div><h2>' + escapeHtml(t('Непрерывность идентичности', 'Identity continuity')) + '</h2><p>' + escapeHtml(t('Та же Идентификация сохраняется после корректного восстановления.', 'The same Identity is preserved after a valid Recovery.')) + '</p></div></div>' +
               '<ul class="account-v24__check-list"><li>' + escapeHtml(t('Непрерывность сохранена', 'Continuity preserved')) + '</li><li>' + escapeHtml(t('Привязка к тому же аккаунту сохранена', 'Same-Account linkage preserved')) + '</li><li>' + escapeHtml(continuityLabel) + '</li></ul>' +
             '</section>' +
-            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('security') + '<div><h2>' + escapeHtml(t('Приватность', 'Privacy')) + '</h2><p>' + escapeHtml(t('Identity работает локально и не является публичным профилем.', 'Identity works locally and is not a public profile.')) + '</p></div></div><ul class="account-v24__check-list"><li>' + escapeHtml(t('Закрытые ключи не покидают устройство', 'Private keys never leave the device')) + '</li><li>' + escapeHtml(t('Публичный профиль не создаётся автоматически', 'No public profile is created automatically')) + '</li></ul></section>' +
+            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('security') + '<div><h2>' + escapeHtml(t('Приватность', 'Privacy')) + '</h2><p>' + escapeHtml(t('Идентификация работает локально и не является публичным профилем.', 'Identity works locally and is not a public profile.')) + '</p></div></div><ul class="account-v24__check-list"><li>' + escapeHtml(t('Закрытые ключи не покидают устройство', 'Private keys never leave the device')) + '</li><li>' + escapeHtml(t('Публичный профиль не создаётся автоматически', 'No public profile is created automatically')) + '</li></ul></section>' +
             '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('info') + '<div><h2>' + escapeHtml(t('Где находятся другие настройки', 'Where other settings live')) + '</h2><p>' + escapeHtml(t('Управление устройством — в «Безопасности», восстановление — в «Восстановлении».', 'Device controls are under Security; Recovery controls are under Recovery.')) + '</p></div></div><div class="account-v24__link-row"><button type="button" class="account-v24__text-link" data-account-surface-view="security">' + escapeHtml(t('Открыть безопасность', 'Open Security')) + '</button><button type="button" class="account-v24__text-link" data-account-surface-view="info">' + escapeHtml(t('Технические сведения', 'Technical details')) + '</button></div></section>' +
           '</div>' +
           '<section class="account-v24__privacy-note">' + accountIcon('info') + '<div><strong>' + escapeHtml(t('Технические идентификаторы доступны отдельно', 'Technical identifiers are kept separately')) + '</strong><span>' + escapeHtml(t('Закрытые ключи никогда не показываются в интерфейсе. Технические идентификаторы доступны отдельно в разделе «Сведения».', 'Private keys are never shown in the interface. Technical identifiers are available separately under Details.')) + '</span></div></section>';
       } else if (accountSurfaceView === 'security') {
         content = accountSectionHeader('security', t('Безопасность', 'Security'), t('Защита аккаунта, этой установки Workspace и локального подключения.', 'Protection for your Account, this Workspace installation and its local connection.')) +
-          '<section class="account-v24__hero-status ' + (secure.available && accountActive ? 'is-ok' : 'is-warn') + '"><span class="account-v24__hero-icon">' + accountIcon('security') + '</span><div><h2>' + escapeHtml(secure.available && accountActive ? t('Аккаунт защищён', 'Account is protected') : t('Требуется внимание', 'Attention required')) + '</h2><p>' + escapeHtml(t('Локальная защита и связь с Account проверяются независимо от ваших локальных файлов.', 'Local protection and the Account connection are checked independently from your local files.')) + '</p></div><button type="button" class="account-v24__icon-action" data-account-surface-action="identity-refresh">' + accountIcon('refresh') + '<span>' + escapeHtml(t('Проверить сейчас', 'Check now')) + '</span></button></section>' +
+          '<section class="account-v24__hero-status ' + (secure.available && accountActive ? 'is-ok' : 'is-warn') + '"><span class="account-v24__hero-icon">' + accountIcon('security') + '</span><div><h2>' + escapeHtml(secure.available && accountActive ? t('Аккаунт защищён', 'Account is protected') : t('Требуется внимание', 'Attention required')) + '</h2><p>' + escapeHtml(t('Локальная защита и связь с Аккаунт проверяются независимо от ваших локальных файлов.', 'Local protection and the Account connection are checked independently from your local files.')) + '</p></div><button type="button" class="account-v24__icon-action" data-account-surface-action="identity-refresh">' + accountIcon('refresh') + '<span>' + escapeHtml(t('Проверить сейчас', 'Check now')) + '</span></button></section>' +
           '<div class="account-v24__card-grid">' +
             '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('device') + '<div><h2>' + escapeHtml(t('Это устройство', 'This device')) + '</h2><p>' + escapeHtml(t('Текущая установка Workspace.', 'Current Workspace installation.')) + '</p></div></div><div class="account-v24__device-line"><div><strong>IRGEZTNE Workspace</strong><span>' + escapeHtml(platformLabel) + '</span></div>' + statusPill(t('Текущее устройство', 'Current device'), 'ok') + '</div><div class="account-v24__data-row"><span>' + escapeHtml(t('Подключение', 'Connection')) + '</span><strong>' + escapeHtml(accountStatusLabel) + '</strong></div></section>' +
-            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('storage') + '<div><h2>' + escapeHtml(t('Защищённое хранилище устройства', 'Protected device storage')) + '</h2><p>' + escapeHtml(t('Системная защита ключей и локального состояния Account.', 'System protection for keys and local Account state.')) + '</p></div></div><div class="account-v24__data-row"><span>' + escapeHtml(t('Состояние', 'Status')) + '</span>' + accountStatusDot(secure.available ? t('Доступно', 'Available') : t('Недоступно', 'Unavailable'), secure.available ? 'ok' : 'danger') + '</div><div class="account-v24__data-row"><span>' + escapeHtml(t('Используется для', 'Used for')) + '</span><strong>' + escapeHtml(t('Ключей Account и Identity', 'Account and Identity keys')) + '</strong></div></section>' +
-            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('security') + '<div><h2>' + escapeHtml(t('Локальная защита', 'Local protection')) + '</h2><p>' + escapeHtml(t('Защита этой установки и её сетевых доказательств.', 'Protection for this installation and its online proofs.')) + '</p></div></div><ul class="account-v24__check-list"><li>' + escapeHtml(t('Закрытые ключи остаются на устройстве', 'Private keys remain on the device')) + '</li><li>' + escapeHtml(t('Account не получает локальные файлы Workspace', 'Account does not receive local Workspace files')) + '</li></ul></section>' +
+            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('storage') + '<div><h2>' + escapeHtml(t('Защищённое хранилище устройства', 'Protected device storage')) + '</h2><p>' + escapeHtml(t('Системная защита ключей и локального состояния Аккаунт.', 'System protection for keys and local Account state.')) + '</p></div></div><div class="account-v24__data-row"><span>' + escapeHtml(t('Состояние', 'Status')) + '</span>' + accountStatusDot(secure.available ? t('Доступно', 'Available') : t('Недоступно', 'Unavailable'), secure.available ? 'ok' : 'danger') + '</div><div class="account-v24__data-row"><span>' + escapeHtml(t('Используется для', 'Used for')) + '</span><strong>' + escapeHtml(t('Ключей Аккаунт и Идентификация', 'Account and Identity keys')) + '</strong></div></section>' +
+            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('security') + '<div><h2>' + escapeHtml(t('Локальная защита', 'Local protection')) + '</h2><p>' + escapeHtml(t('Защита этой установки и её сетевых доказательств.', 'Protection for this installation and its online proofs.')) + '</p></div></div><ul class="account-v24__check-list"><li>' + escapeHtml(t('Закрытые ключи остаются на устройстве', 'Private keys remain on the device')) + '</li><li>' + escapeHtml(t('Аккаунт не получает локальные файлы Workspace', 'Account does not receive local Workspace files')) + '</li></ul></section>' +
             '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('recovery') + '<div><h2>' + escapeHtml(t('Резервная защита', 'Recovery protection')) + '</h2><p>' + escapeHtml(recoveryLabel) + '</p></div></div><button type="button" class="account-v24__text-link" data-account-surface-view="recovery">' + escapeHtml(t('Открыть восстановление', 'Open Recovery')) + '</button></section>' +
           '</div>' +
-          '<section class="account-v24__panel account-v24__danger-zone"><div><h2>' + escapeHtml(t('Действия с устройством', 'Device actions')) + '</h2><p>' + escapeHtml(t('Отключение удаляет только локальную связь с Account. Ваша Identity, профиль и сам Account не удаляются; повторное подключение возвращает тот же Account.', 'Disconnecting removes only the local Account link. Your Identity, profile and Account are not deleted; reconnecting returns to the same Account.')) + '</p></div><button type="button" class="is-danger-soft" data-account-surface-action="identity-disconnect-local">' + escapeHtml(t('Отключить на этом устройстве', 'Disconnect on this device')) + '</button></section>';
+          '<section class="account-v24__panel account-v24__danger-zone"><div><h2>' + escapeHtml(t('Действия с устройством', 'Device actions')) + '</h2><p>' + escapeHtml(t('Отключение удаляет только локальную связь с Аккаунт. Ваша Идентификация, профиль и сам Аккаунт не удаляются; повторное подключение возвращает тот же Аккаунт.', 'Disconnecting removes only the local Account link. Your Identity, profile and Account are not deleted; reconnecting returns to the same Account.')) + '</p></div><button type="button" class="is-danger-soft" data-account-surface-action="identity-disconnect-local">' + escapeHtml(t('Отключить на этом устройстве', 'Disconnect on this device')) + '</button></section>';
       } else if (accountSurfaceView === 'recovery') {
         content = accountSectionHeader('recovery', t('Восстановление', 'Recovery'), t('Инструменты для возвращения к тому же аккаунту на новом устройстве.', 'Tools for returning to the same Account on a new device.')) +
           '<section class="account-v24__hero-status ' + (recoveryTested ? 'is-ok' : 'is-warn') + '"><span class="account-v24__hero-icon">' + accountIcon('recovery') + '</span><div><h2>' + escapeHtml(recoveryLabel) + '</h2><p>' + escapeHtml(recoveryTested ? t('Файл и фраза восстановления успешно проверены.', 'The Recovery file and phrase were verified successfully.') : t('Завершите настройку и проверку восстановления.', 'Complete Recovery setup and verification.')) + '</p></div>' + statusPill(recoveryTested ? t('Готово', 'Ready') : t('Требуется действие', 'Action needed'), recoveryTested ? 'ok' : 'warn') + '</section>' +
           '<div class="account-v24__card-grid">' +
             '<section class="account-v24__panel account-v24__recovery-card"><div class="account-v24__card-title">' + accountIcon('security') + '<div><h2>' + escapeHtml(t('Фраза и файл восстановления', 'Recovery phrase and file')) + '</h2><p>' + escapeHtml(t('Сохраните их отдельно от этого компьютера.', 'Store them separately from this computer.')) + '</p></div></div>' + recoverySetupHtml(identity, { allowProvision:true, allowTest:true }) + '</section>' +
-            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('refresh') + '<div><h2>' + escapeHtml(t('Проверка восстановления', 'Recovery verification')) + '</h2><p>' + escapeHtml(t('Проверка подтверждает, что файл и фраза подходят друг к другу.', 'Verification confirms that the file and phrase work together.')) + '</p></div></div><div class="account-v24__data-row"><span>' + escapeHtml(t('Состояние', 'Status')) + '</span><strong>' + escapeHtml(recoveryTested ? t('Проверено', 'Verified') : t('Ожидает проверки', 'Awaiting verification')) + '</strong></div><div class="account-v24__data-row"><span>' + escapeHtml(t('Последняя успешная проверка', 'Last successful verification')) + '</span><strong>' + escapeHtml(formatAccountTime(identity.recovery_restore_tested_at)) + '</strong></div><div class="account-v24__data-row"><span>' + escapeHtml(t('После восстановления', 'After Recovery')) + '</span><strong>' + escapeHtml(Number(identity.recovery_epoch || 0) > 0 ? t('Тот же Account сохранён', 'Same Account preserved') : t('Готово сохранить тот же Account', 'Ready to preserve the same Account')) + '</strong></div></section>' +
-            '<section class="account-v24__panel account-v24__wide-card"><div class="account-v24__card-title">' + accountIcon('device') + '<div><h2>' + escapeHtml(t('Восстановление на новом устройстве', 'Recovery on a new device')) + '</h2><p>' + escapeHtml(t('На новой установке Workspace выберите сохранённый файл и введите фразу восстановления. Успешное восстановление возвращает ту же Identity и тот же Account, а не создаёт дубль.', 'On a new Workspace installation, choose the saved file and enter the Recovery phrase. Successful Recovery returns the same Identity and Account instead of creating a duplicate.')) + '</p></div></div></section>' +
+            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('refresh') + '<div><h2>' + escapeHtml(t('Проверка восстановления', 'Recovery verification')) + '</h2><p>' + escapeHtml(t('Проверка подтверждает, что файл и фраза подходят друг к другу.', 'Verification confirms that the file and phrase work together.')) + '</p></div></div><div class="account-v24__data-row"><span>' + escapeHtml(t('Состояние', 'Status')) + '</span><strong>' + escapeHtml(recoveryTested ? t('Проверено', 'Verified') : t('Ожидает проверки', 'Awaiting verification')) + '</strong></div><div class="account-v24__data-row"><span>' + escapeHtml(t('Последняя успешная проверка', 'Last successful verification')) + '</span><strong>' + escapeHtml(formatAccountTime(identity.recovery_restore_tested_at)) + '</strong></div><div class="account-v24__data-row"><span>' + escapeHtml(t('После восстановления', 'After Recovery')) + '</span><strong>' + escapeHtml(Number(identity.recovery_epoch || 0) > 0 ? t('Тот же Аккаунт сохранён', 'Same Account preserved') : t('Готово сохранить тот же Аккаунт', 'Ready to preserve the same Account')) + '</strong></div></section>' +
+            '<section class="account-v24__panel account-v24__wide-card"><div class="account-v24__card-title">' + accountIcon('device') + '<div><h2>' + escapeHtml(t('Восстановление на новом устройстве', 'Recovery on a new device')) + '</h2><p>' + escapeHtml(t('На новой установке Workspace выберите сохранённый файл и введите фразу восстановления. Успешное восстановление возвращает ту же Идентификация и тот же Аккаунт, а не создаёт дубль.', 'On a new Workspace installation, choose the saved file and enter the Recovery phrase. Successful Recovery returns the same Identity and Account instead of creating a duplicate.')) + '</p></div></div></section>' +
           '</div>' +
           '<section class="account-v24__warning-note">' + accountIcon('info') + '<div><strong>' + escapeHtml(t('Храните фразу отдельно', 'Keep the phrase separate')) + '</strong><span>' + escapeHtml(t('IRGEZTNE не получает фразу восстановления и не сможет восстановить её за вас.', 'IRGEZTNE never receives the Recovery phrase and cannot recover it for you.')) + '</span></div></section>';
       } else if (accountSurfaceView === 'services') {
         content = accountSectionHeader('services', t('Сервисы', 'Services'), t('Сетевые функции IRGEZTNE, которым можно отдельно разрешить доступ к аккаунту.', 'IRGEZTNE online features that can receive separate Account authorization.')) +
           '<section class="account-v24__info-banner"><span>' + accountIcon('info') + '</span><div><h2>' + escapeHtml(t('Доступные сервисы', 'Available services')) + '</h2><p>' + escapeHtml(t('Каждый сервис подключается отдельно и получает только своё ограниченное разрешение.', 'Each service connects separately and receives only its own limited authorization.')) + '</p></div></section>' +
           '<div class="account-v24__service-cards">' +
-            '<section class="account-v24__panel account-v24__service-card"><div class="account-v24__service-head"><span class="account-v24__service-icon">' + accountIcon('chat') + '</span><div><h2>Chat</h2><p>' + escapeHtml(t('Защищённые личные разговоры внутри IRGEZTNE.', 'Secure direct conversations inside IRGEZTNE.')) + '</p></div>' + statusPill(accountActive ? t('Доступен', 'Available') : t('Нужен активный Account', 'Active Account required'), accountActive ? 'ok' : 'warn') + '</div><p>' + escapeHtml(t('При открытии Chat Main-процесс получает короткоживущее разрешение только для Chat. Master-сессия и ключи Identity в Chat не передаются.', 'When Chat opens, Main receives a short-lived Chat-only authorization. The Account master session and Identity keys are never exposed to Chat.')) + '</p><ul class="account-v24__feature-list"><li>' + escapeHtml(t('Отдельный Chat-scoped доступ', 'Separate Chat-scoped access')) + '</li><li>' + escapeHtml(t('Без доступа к Workshop', 'No Workshop access')) + '</li></ul></section>' +
+            '<section class="account-v24__panel account-v24__service-card"><div class="account-v24__service-head"><span class="account-v24__service-icon">' + accountIcon('chat') + '</span><div><h2>Chat</h2><p>' + escapeHtml(t('Защищённые личные разговоры внутри IRGEZTNE.', 'Secure direct conversations inside IRGEZTNE.')) + '</p></div>' + statusPill(accountActive ? t('Доступен', 'Available') : t('Нужен активный Аккаунт', 'Active Account required'), accountActive ? 'ok' : 'warn') + '</div><p>' + escapeHtml(t('При открытии Chat Main-процесс получает короткоживущее разрешение только для Chat. Master-сессия и ключи Идентификация в Chat не передаются.', 'When Chat opens, Main receives a short-lived Chat-only authorization. The Account master session and Identity keys are never exposed to Chat.')) + '</p><ul class="account-v24__feature-list"><li>' + escapeHtml(t('Отдельный Chat-scoped доступ', 'Separate Chat-scoped access')) + '</li><li>' + escapeHtml(t('Без доступа к Workshop', 'No Workshop access')) + '</li></ul></section>' +
             '<section class="account-v24__panel account-v24__service-card"><div class="account-v24__service-head"><span class="account-v24__service-icon">' + accountIcon('workshop') + '</span><div><h2>Workshop Online</h2><p>' + escapeHtml(t('Совместная работа и публикация проектов в Мастерской.', 'Collaboration and project publishing in Workshop.')) + '</p></div>' + statusPill(t('Не подключён', 'Not connected'), 'warn') + '</div><p>' + escapeHtml(t('Онлайн-публикация пока не включена. Workshop запросит собственное разрешение отдельно от Chat.', 'Online publishing is not enabled yet. Workshop will request its own permission separately from Chat.')) + '</p><ul class="account-v24__feature-list"><li>' + escapeHtml(t('Отдельный Workshop-scoped доступ', 'Separate Workshop-scoped access')) + '</li><li>' + escapeHtml(t('Без доступа к Chat', 'No Chat access')) + '</li></ul></section>' +
           '</div>' +
           '<section class="account-v24__privacy-note">' + accountIcon('security') + '<div><strong>' + escapeHtml(t('Изоляция сервисов', 'Service isolation')) + '</strong><span>' + escapeHtml(t('Каждый сервис получает только собственное ограниченное разрешение. Подключение одного сервиса не открывает доступ другому.', 'Each service receives only its own limited permission. Connecting one service does not grant access to another.')) + '</span></div></section>';
       } else if (accountSurfaceView === 'info') {
-        content = accountSectionHeader('info', t('Сведения', 'Details'), t('Техническая информация об аккаунте, Identity, устройстве и этой установке Workspace.', 'Technical information about the Account, Identity, device and this Workspace installation.')) +
+        content = accountSectionHeader('info', t('Сведения', 'Details'), t('Техническая информация об аккаунте, Идентификация, устройстве и этой установке Workspace.', 'Technical information about the Account, Identity, device and this Workspace installation.')) +
           '<div class="account-v24__details-grid">' +
             '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('profile') + '<div><h2>' + escapeHtml(t('Аккаунт', 'Account')) + '</h2><p>' + escapeHtml(t('Текущее состояние и профиль.', 'Current state and profile.')) + '</p></div></div><div class="account-v24__detail-list"><div><span>' + escapeHtml(t('Статус аккаунта', 'Account status')) + '</span>' + accountStatusDot(accountStatusLabel, accountStatusKind) + '</div><div><span>' + escapeHtml(t('Язык интерфейса', 'Interface language')) + '</span><strong>' + escapeHtml(lang() === 'ru' ? 'Русский (RU)' : 'English (EN)') + '</strong></div><div><span>AccountRecordID</span><code>' + escapeHtml(account.account_id || '—') + '</code></div><div><span>security_version</span><code>' + escapeHtml(String(account.security_version || 0)) + '</code></div></div></section>' +
-            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('identity') + '<div><h2>' + escapeHtml(t('Идентификация', 'Identification')) + '</h2><p>' + escapeHtml(t('Технические данные Identity.', 'Technical Identity data.')) + '</p></div></div><div class="account-v24__detail-list"><div><span>IdentityID</span><code>' + escapeHtml(identity.identity_id || '—') + '</code></div><div><span>recovery_epoch</span><code>' + escapeHtml(String(identity.recovery_epoch || 0)) + '</code></div><div><span>' + escapeHtml(t('Непрерывность', 'Continuity')) + '</span><strong>' + escapeHtml(continuityLabel) + '</strong></div><div><span>' + escapeHtml(t('Связь с аккаунтом', 'Account linkage')) + '</span><strong>' + escapeHtml(accountActive ? t('Подтверждена', 'Confirmed') : t('Ограничена', 'Limited')) + '</strong></div></div></section>' +
+            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('identity') + '<div><h2>' + escapeHtml(t('Идентификация', 'Identification')) + '</h2><p>' + escapeHtml(t('Технические данные Идентификация.', 'Technical Identity data.')) + '</p></div></div><div class="account-v24__detail-list"><div><span>IdentityID</span><code>' + escapeHtml(identity.identity_id || '—') + '</code></div><div><span>recovery_epoch</span><code>' + escapeHtml(String(identity.recovery_epoch || 0)) + '</code></div><div><span>' + escapeHtml(t('Непрерывность', 'Continuity')) + '</span><strong>' + escapeHtml(continuityLabel) + '</strong></div><div><span>' + escapeHtml(t('Связь с аккаунтом', 'Account linkage')) + '</span><strong>' + escapeHtml(accountActive ? t('Подтверждена', 'Confirmed') : t('Ограничена', 'Limited')) + '</strong></div></div></section>' +
             '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('device') + '<div><h2>' + escapeHtml(t('Текущее устройство', 'Current device')) + '</h2><p>' + escapeHtml(t('Данные этой установки Workspace.', 'Data for this Workspace installation.')) + '</p></div></div><div class="account-v24__detail-list"><div><span>' + escapeHtml(t('Платформа', 'Platform')) + '</span><strong>' + escapeHtml(platformLabel) + '</strong></div><div><span>DeviceID</span><code>' + escapeHtml(identity.device_id || '—') + '</code></div><div><span>' + escapeHtml(t('Локальная защита', 'Local protection')) + '</span>' + accountStatusDot(secure.available ? t('Включена', 'Enabled') : t('Недоступна', 'Unavailable'), secure.available ? 'ok' : 'danger') + '</div><div><span>' + escapeHtml(t('Среда сервиса', 'Service environment')) + '</span><code>' + escapeHtml(String(network.service_environment || '—')) + '</code></div></div></section>' +
-            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('storage') + '<div><h2>' + escapeHtml(t('Защищённое хранилище устройства', 'Protected device storage')) + '</h2><p>' + escapeHtml(t('Системное хранилище ключей и защищённого состояния.', 'System storage for keys and protected state.')) + '</p></div></div><div class="account-v24__detail-list"><div><span>' + escapeHtml(t('Тип защиты', 'Protection type')) + '</span><code>' + escapeHtml(secure.available ? String(secure.backend || 'available') : 'unavailable') + '</code></div><div><span>' + escapeHtml(t('Состояние', 'Status')) + '</span>' + accountStatusDot(secure.available ? t('Доступно', 'Available') : t('Недоступно', 'Unavailable'), secure.available ? 'ok' : 'danger') + '</div><div><span>' + escapeHtml(t('Используется для', 'Used for')) + '</span><strong>' + escapeHtml(t('Ключей Account и Identity', 'Account and Identity keys')) + '</strong></div>' + (identity.recovery_package_fingerprint ? '<div><span>' + escapeHtml(t('Отпечаток файла восстановления', 'Recovery file fingerprint')) + '</span><code>' + escapeHtml(identity.recovery_package_fingerprint) + '</code></div>' : '') + '</div></section>' +
+            '<section class="account-v24__panel"><div class="account-v24__card-title">' + accountIcon('storage') + '<div><h2>' + escapeHtml(t('Защищённое хранилище устройства', 'Protected device storage')) + '</h2><p>' + escapeHtml(t('Системное хранилище ключей и защищённого состояния.', 'System storage for keys and protected state.')) + '</p></div></div><div class="account-v24__detail-list"><div><span>' + escapeHtml(t('Тип защиты', 'Protection type')) + '</span><code>' + escapeHtml(secure.available ? String(secure.backend || 'available') : 'unavailable') + '</code></div><div><span>' + escapeHtml(t('Состояние', 'Status')) + '</span>' + accountStatusDot(secure.available ? t('Доступно', 'Available') : t('Недоступно', 'Unavailable'), secure.available ? 'ok' : 'danger') + '</div><div><span>' + escapeHtml(t('Используется для', 'Used for')) + '</span><strong>' + escapeHtml(t('Ключей Аккаунт и Идентификация', 'Account and Identity keys')) + '</strong></div>' + (identity.recovery_package_fingerprint ? '<div><span>' + escapeHtml(t('Отпечаток файла восстановления', 'Recovery file fingerprint')) + '</span><code>' + escapeHtml(identity.recovery_package_fingerprint) + '</code></div>' : '') + '</div></section>' +
           '</div>' +
           '<section class="account-v24__panel account-v24__diagnostics"><div><h2>' + escapeHtml(t('Диагностика', 'Diagnostics')) + '</h2><p>' + escapeHtml(t('Эти сведения не содержат закрытых ключей, фразы восстановления или bearer-токенов.', 'These details contain no private keys, Recovery phrase or bearer tokens.')) + '</p></div><button type="button" data-account-surface-action="identity-refresh">' + accountIcon('refresh') + '<span>' + escapeHtml(t('Проверить состояние', 'Check status')) + '</span></button></section>';
       }
@@ -1508,38 +1514,38 @@
 
     if (!identityExists) {
       return '<div class="account-page-v1">' + accountNoticeHtml() +
-        '<section class="account-page-v1__hero"><div class="account-page-v1__copy"><span class="account-page-v1__kicker">IRGEZTNE ACCOUNT</span><h2>' + escapeHtml(t('Аккаунт', 'Account')) + '</h2><p>' + escapeHtml(t('Workspace остаётся локальным без регистрации. Identity нужна только тогда, когда вы решите подключить сетевые функции IRGEZTNE.', 'Workspace remains local without registration. Identity is needed only when you choose to connect IRGEZTNE online features.')) + '</p><div class="account-page-v1__status"><i></i><span>' + escapeHtml(t('Локальный режим', 'Local mode')) + '</span></div></div></section>' +
+        '<section class="account-page-v1__hero"><div class="account-page-v1__copy"><span class="account-page-v1__kicker">IRGEZTNE ACCOUNT</span><h2>' + escapeHtml(t('Аккаунт', 'Account')) + '</h2><p>' + escapeHtml(t('Workspace остаётся локальным без регистрации. Идентификация нужна только тогда, когда вы решите подключить сетевые функции IRGEZTNE.', 'Workspace remains local without registration. Identity is needed only when you choose to connect IRGEZTNE online features.')) + '</p><div class="account-page-v1__status"><i></i><span>' + escapeHtml(t('Локальный режим', 'Local mode')) + '</span></div></div></section>' +
         '<div class="account-page-v1__grid">' +
-          '<section class="account-page-v1__card account-page-v1__card--primary"><span class="account-page-v1__eyebrow">IDENTITY</span><h3>' + escapeHtml(t('Создать защищённую Identity', 'Create a protected Identity')) + '</h3><p>' + escapeHtml(t('Workspace создаст ключи на этом устройстве и сохранит их в защищённом хранилище системы. Интернет для этого шага не нужен.', 'Workspace creates the keys on this device and stores them in protected system storage. This step does not require the internet.')) + '</p><div class="account-page-v1__actions"><button type="button" class="is-primary" data-account-surface-action="identity-local-create" ' + (secure.available ? '' : 'disabled') + '>' + escapeHtml(t('Создать Identity', 'Create Identity')) + '</button></div>' + (!secure.available ? '<p class="account-menu-v044__note">' + escapeHtml(t('Защищённое хранилище ОС недоступно.', 'OS-protected storage is unavailable.')) + '</p>' : '') + '</section>' +
-          '<section class="account-page-v1__card"><span class="account-page-v1__eyebrow">' + escapeHtml(t('ВОССТАНОВЛЕНИЕ', 'RECOVERY')) + '</span><h3>' + escapeHtml(t('Вернуться к существующему Account', 'Return to an existing Account')) + '</h3><p>' + escapeHtml(t('Выберите ранее сохранённый файл восстановления и введите свою фразу. Identity и Account сохранят непрерывность, а защита этого устройства будет обновлена.', 'Choose a previously saved Recovery file and enter your phrase. Identity and Account continuity are preserved while protection for this device is renewed.')) + '</p>' +
+          '<section class="account-page-v1__card account-page-v1__card--primary"><span class="account-page-v1__eyebrow">IDENTITY</span><h3>' + escapeHtml(t('Создать защищённую Идентификация', 'Create a protected Identity')) + '</h3><p>' + escapeHtml(t('Workspace создаст ключи на этом устройстве и сохранит их в защищённом хранилище системы. Интернет для этого шага не нужен.', 'Workspace creates the keys on this device and stores them in protected system storage. This step does not require the internet.')) + '</p><div class="account-page-v1__actions"><button type="button" class="is-primary" data-account-surface-action="identity-local-create" ' + (secure.available ? '' : 'disabled') + '>' + escapeHtml(t('Создать Идентификация', 'Create Identity')) + '</button></div>' + (!secure.available ? '<p class="account-menu-v044__note">' + escapeHtml(t('Защищённое хранилище ОС недоступно.', 'OS-protected storage is unavailable.')) + '</p>' : '') + '</section>' +
+          '<section class="account-page-v1__card"><span class="account-page-v1__eyebrow">' + escapeHtml(t('ВОССТАНОВЛЕНИЕ', 'RECOVERY')) + '</span><h3>' + escapeHtml(t('Вернуться к существующему Аккаунт', 'Return to an existing Account')) + '</h3><p>' + escapeHtml(t('Выберите ранее сохранённый файл восстановления и введите свою фразу. Идентификация и Аккаунт сохранят непрерывность, а защита этого устройства будет обновлена.', 'Choose a previously saved Recovery file and enter your phrase. Identity and Account continuity are preserved while protection for this device is renewed.')) + '</p>' +
             '<label class="account-v24__field">' + escapeHtml(t('Фраза восстановления', 'Recovery phrase')) + recoveryPasswordField('restore', t('Введите сохранённую фразу', 'Enter the saved phrase'), 'current-password') + '</label>' +
             '<div class="account-page-v1__actions" style="margin-top:12px;"><button type="button" data-account-surface-action="identity-recovery-restore" ' + (secure.available ? '' : 'disabled') + '>' + escapeHtml(t('Выбрать файл и восстановить', 'Choose file and restore')) + '</button></div>' +
           '</section>' +
         '</div>' +
-        '<section class="account-page-v1__local-note"><strong>' + escapeHtml(t('Без Account всё локальное продолжает работать.', 'All local work continues without Account.')) + '</strong><span>' + escapeHtml(t('Файлы, Проекты, Офис, Заметки, Инструменты и локальная Web Studio не зависят от Identity/Account.', 'Files, Projects, Office, Notes, Tools and local Web Studio do not depend on Identity/Account.')) + '</span></section></div>';
+        '<section class="account-page-v1__local-note"><strong>' + escapeHtml(t('Без Аккаунт всё локальное продолжает работать.', 'All local work continues without Account.')) + '</strong><span>' + escapeHtml(t('Файлы, Проекты, Офис, Заметки, Инструменты и локальная Web Studio не зависят от Идентификация/Аккаунт.', 'Files, Projects, Office, Notes, Tools and local Web Studio do not depend on Identity/Account.')) + '</span></section></div>';
     }
 
     if (!recoveryReady && !network.allow_unprovisioned_recovery) {
       return '<div class="account-page-v1">' + accountNoticeHtml() +
-        '<section class="account-page-v1__hero"><div class="account-page-v1__copy"><span class="account-page-v1__kicker">IRGEZTNE IDENTITY</span><h2>' + escapeHtml(t('Identity создана', 'Identity created')) + '</h2><p>' + escapeHtml(t('Теперь сохраните файл и фразу восстановления. Сетевой Account на этом шаге ещё не создаётся.', 'Now save the Recovery file and phrase. The network Account is not created at this step.')) + '</p><div class="account-page-v1__status"><i></i><span>' + escapeHtml(t('Защищена на этом устройстве', 'Protected on this device')) + '</span></div></div></section>' +
+        '<section class="account-page-v1__hero"><div class="account-page-v1__copy"><span class="account-page-v1__kicker">IRGEZTNE IDENTITY</span><h2>' + escapeHtml(t('Идентификация создана', 'Identity created')) + '</h2><p>' + escapeHtml(t('Теперь сохраните файл и фразу восстановления. Сетевой Аккаунт на этом шаге ещё не создаётся.', 'Now save the Recovery file and phrase. The network Account is not created at this step.')) + '</p><div class="account-page-v1__status"><i></i><span>' + escapeHtml(t('Защищена на этом устройстве', 'Protected on this device')) + '</span></div></div></section>' +
         '<div class="account-page-v1__grid">' +
           '<section class="account-page-v1__card account-page-v1__card--primary"><span class="account-page-v1__eyebrow">' + escapeHtml(t('ВОССТАНОВЛЕНИЕ', 'RECOVERY')) + '</span><h3>' + escapeHtml(t('Сохранить способ восстановления', 'Save a Recovery method')) + '</h3>' + recoverySetupHtml(identity, { allowProvision:true, allowTest:false }) + '</section>' +
-          '<section class="account-page-v1__card"><span class="account-page-v1__eyebrow">IDENTITY</span><h3>' + escapeHtml(t('Защищена системой', 'Protected by the system')) + '</h3><p>' + escapeHtml(t('Закрытые ключи остаются вне интерфейса. Сетевой Account появится только после вашего отдельного подтверждения.', 'Private keys stay outside the interface. A network Account is connected only after your separate confirmation.')) + '</p></section>' +
+          '<section class="account-page-v1__card"><span class="account-page-v1__eyebrow">IDENTITY</span><h3>' + escapeHtml(t('Защищена системой', 'Protected by the system')) + '</h3><p>' + escapeHtml(t('Закрытые ключи остаются вне интерфейса. Сетевой Аккаунт появится только после вашего отдельного подтверждения.', 'Private keys stay outside the interface. A network Account is connected only after your separate confirmation.')) + '</p></section>' +
         '</div></div>';
     }
 
     let hold = '';
     if (!secure.available) hold = t('Защищённое хранилище ОС недоступно.', 'OS-protected storage is unavailable.');
-    else if (!network.configured) hold = t('Сетевое подключение Account пока не настроено в этой сборке.', 'Online Account connection is not configured in this build yet.');
-    else if (!network.new_account_enabled) hold = t('Подключение новых Account пока выключено в этой среде.', 'Connecting new Accounts is disabled in this environment.');
+    else if (!network.configured) hold = t('Сетевое подключение Аккаунт пока не настроено в этой сборке.', 'Online Account connection is not configured in this build yet.');
+    else if (!network.new_account_enabled) hold = t('Подключение новых Аккаунт пока выключено в этой среде.', 'Connecting new Accounts is disabled in this environment.');
 
     return '<div class="account-page-v1">' + accountNoticeHtml() +
-      '<section class="account-page-v1__hero"><div class="account-page-v1__copy"><span class="account-page-v1__kicker">IRGEZTNE ACCOUNT</span><h2>' + escapeHtml(t('Identity готова', 'Identity ready')) + '</h2><p>' + escapeHtml(t('Способ восстановления сохранён. Теперь можно подключить Account. Если он уже существует для этой Identity, Workspace вернётся к нему без создания дубля.', 'Recovery is saved. You can now connect Account. If one already exists for this Identity, Workspace returns to it without creating a duplicate.')) + '</p><div class="account-page-v1__status"><i></i><span>' + escapeHtml(recoveryTested ? t('Восстановление проверено', 'Recovery verified') : t('Файл восстановления сохранён', 'Recovery file saved')) + '</span></div></div></section>' +
+      '<section class="account-page-v1__hero"><div class="account-page-v1__copy"><span class="account-page-v1__kicker">IRGEZTNE ACCOUNT</span><h2>' + escapeHtml(t('Идентификация готова', 'Identity ready')) + '</h2><p>' + escapeHtml(t('Способ восстановления сохранён. Теперь можно подключить Аккаунт. Если он уже существует для этой Идентификация, Workspace вернётся к нему без создания дубля.', 'Recovery is saved. You can now connect Account. If one already exists for this Identity, Workspace returns to it without creating a duplicate.')) + '</p><div class="account-page-v1__status"><i></i><span>' + escapeHtml(recoveryTested ? t('Восстановление проверено', 'Recovery verified') : t('Файл восстановления сохранён', 'Recovery file saved')) + '</span></div></div></section>' +
       '<div class="account-page-v1__grid">' +
-        '<section class="account-page-v1__card account-page-v1__card--primary"><span class="account-page-v1__eyebrow">ACCOUNT</span><h3>' + escapeHtml(t('Подключить IRGEZTNE Account', 'Connect IRGEZTNE Account')) + '</h3><p>' + escapeHtml(t('Workspace подтверждает Identity безопасной подписью. Закрытые ключи и фраза восстановления остаются на вашем устройстве.', 'Workspace proves Identity with a secure signature. Private keys and the Recovery phrase remain on your device.')) + '</p><div class="account-page-v1__actions"><button type="button" class="is-primary" data-account-surface-action="identity-create" ' + (canActivate ? '' : 'disabled') + '>' + escapeHtml(t('Подключить Account', 'Connect Account')) + '</button></div>' + (hold ? '<p class="account-menu-v044__note">' + escapeHtml(hold) + '</p>' : '') + '</section>' +
+        '<section class="account-page-v1__card account-page-v1__card--primary"><span class="account-page-v1__eyebrow">ACCOUNT</span><h3>' + escapeHtml(t('Подключить IRGEZTNE Аккаунт', 'Connect IRGEZTNE Account')) + '</h3><p>' + escapeHtml(t('Workspace подтверждает Идентификация безопасной подписью. Закрытые ключи и фраза восстановления остаются на вашем устройстве.', 'Workspace proves Identity with a secure signature. Private keys and the Recovery phrase remain on your device.')) + '</p><div class="account-page-v1__actions"><button type="button" class="is-primary" data-account-surface-action="identity-create" ' + (canActivate ? '' : 'disabled') + '>' + escapeHtml(t('Подключить Аккаунт', 'Connect Account')) + '</button></div>' + (hold ? '<p class="account-menu-v044__note">' + escapeHtml(hold) + '</p>' : '') + '</section>' +
         '<section class="account-page-v1__card"><span class="account-page-v1__eyebrow">' + escapeHtml(t('ВОССТАНОВЛЕНИЕ', 'RECOVERY')) + '</span><h3>' + escapeHtml(recoveryTested ? t('Готово', 'Ready') : t('Проверьте сохранённый файл', 'Verify the saved file')) + '</h3>' + recoverySetupHtml(identity, { allowProvision:false, allowTest:true }) + '</section>' +
       '</div>' +
-      '<section class="account-page-v1__local-note"><strong>' + escapeHtml(t('Account не является условием работы Workspace.', 'Account is not a condition for using Workspace.')) + '</strong><span>' + escapeHtml(t('Account открывает только сетевые сервисы IRGEZTNE.', 'Account enables only IRGEZTNE online services.')) + '</span></section></div>';
+      '<section class="account-page-v1__local-note"><strong>' + escapeHtml(t('Аккаунт не является условием работы Workspace.', 'Account is not a condition for using Workspace.')) + '</strong><span>' + escapeHtml(t('Аккаунт открывает только сетевые сервисы IRGEZTNE.', 'Account enables only IRGEZTNE online services.')) + '</span></section></div>';
   }
 
   function identityAccountMenuHtml(status) {
@@ -1550,16 +1556,16 @@
     const connected = Boolean(account && account.status === 'ACTIVE');
     let actions = '';
     if (connected) {
-      actions = '<div class="account-menu-v050__actions"><button type="button" class="is-primary" data-account-action="account">' + escapeHtml(t('Открыть Account', 'Open Account')) + '</button><button type="button" data-account-action="identity-refresh">' + escapeHtml(t('Обновить', 'Refresh')) + '</button></div>';
+      actions = '<div class="account-menu-v050__actions"><button type="button" class="is-primary" data-account-action="account">' + escapeHtml(t('Открыть Аккаунт', 'Open Account')) + '</button><button type="button" data-account-action="identity-refresh">' + escapeHtml(t('Обновить', 'Refresh')) + '</button></div>';
     } else if (status.legacy_connected) {
-      actions = '<div class="account-menu-v050__actions"><button type="button" class="is-primary" data-account-action="account">' + escapeHtml(t('Открыть Account', 'Open Account')) + '</button><button type="button" data-account-action="legacy-account">' + escapeHtml(t('Текущий Account', 'Current Account')) + '</button></div>';
+      actions = '<div class="account-menu-v050__actions"><button type="button" class="is-primary" data-account-action="account">' + escapeHtml(t('Открыть Аккаунт', 'Open Account')) + '</button><button type="button" data-account-action="legacy-account">' + escapeHtml(t('Текущий Аккаунт', 'Current Account')) + '</button></div>';
     } else {
       const recoveryOk = Boolean(identity.recovery_provisioned || network.allow_unprovisioned_recovery);
       const enabled = Boolean(secure.available && network.configured && network.new_account_enabled && recoveryOk);
-      actions = '<div class="account-menu-v050__actions"><button type="button" class="is-primary" data-account-action="identity-create" ' + (enabled ? '' : 'disabled') + '>' + escapeHtml(t('Подключить Account', 'Connect Account')) + '</button><button type="button" data-account-action="account">' + escapeHtml(t('Открыть раздел', 'Open section')) + '</button></div>';
+      actions = '<div class="account-menu-v050__actions"><button type="button" class="is-primary" data-account-action="identity-create" ' + (enabled ? '' : 'disabled') + '>' + escapeHtml(t('Подключить Аккаунт', 'Connect Account')) + '</button><button type="button" data-account-action="account">' + escapeHtml(t('Открыть раздел', 'Open section')) + '</button></div>';
     }
-    const detail = connected ? t('Account подключён к Workspace', 'Account connected to Workspace') : (status.legacy_connected ? t('Для старого Account потребуется отдельное безопасное подключение', 'The older Account will need a separate secure connection') : t('Локальная работа без регистрации', 'Local work without registration'));
-    return '<div class="account-menu-v050__horizontal"><section class="account-menu-v050__pane account-menu-v050__pane--account"><div class="account-menu-v050__eyebrow">IRGEZTNE Account</div><div class="account-menu-v044__head"><div class="account-menu-v044__avatar"></div><div><strong>' + escapeHtml(connected ? ((account.profile && (account.profile.display_name || (account.profile.handle && '@' + account.profile.handle))) || 'IRGEZTNE Account') : t('Локальный Workspace', 'Local Workspace')) + '</strong><span>' + escapeHtml(detail) + '</span></div></div><div class="account-menu-v044__status ' + (connected ? 'is-connected' : '') + '"><i></i>' + escapeHtml(connected ? t('Account активен', 'Account active') : t('Account не подключён', 'Account not connected')) + '</div><div class="account-menu-v050__security ' + (secure.available ? 'is-ok' : 'is-hold') + '"><span>' + escapeHtml(secure.available ? t('Защита устройства доступна', 'Device protection available') : t('Защита устройства недоступна', 'Device protection unavailable')) + '</span></div>' + actions + '</section><section class="account-menu-v050__pane account-menu-v050__pane--messenger"><div class="account-menu-v050__pane-head"><div><div class="account-menu-v050__eyebrow">Identity</div><strong>' + escapeHtml(identity.exists ? t('Защищена на этом устройстве', 'Protected on this device') : t('Ещё не создана', 'Not created yet')) + '</strong></div></div><p class="account-menu-v050__intro">' + escapeHtml(t('Identity нужна только сетевым функциям. Локальные модули Workspace работают без неё.', 'Identity is only needed for online features. Local Workspace modules work without it.')) + '</p></section></div>';
+    const detail = connected ? t('Аккаунт подключён к Workspace', 'Account connected to Workspace') : (status.legacy_connected ? t('Для старого Аккаунт потребуется отдельное безопасное подключение', 'The older Account will need a separate secure connection') : t('Локальная работа без регистрации', 'Local work without registration'));
+    return '<div class="account-menu-v050__horizontal"><section class="account-menu-v050__pane account-menu-v050__pane--account"><div class="account-menu-v050__eyebrow">IRGEZTNE Account</div><div class="account-menu-v044__head"><div class="account-menu-v044__avatar"></div><div><strong>' + escapeHtml(connected ? ((account.profile && (account.profile.display_name || (account.profile.handle && '@' + account.profile.handle))) || 'IRGEZTNE Account') : t('Локальный Workspace', 'Local Workspace')) + '</strong><span>' + escapeHtml(detail) + '</span></div></div><div class="account-menu-v044__status ' + (connected ? 'is-connected' : '') + '"><i></i>' + escapeHtml(connected ? t('Аккаунт активен', 'Account active') : t('Аккаунт не подключён', 'Account not connected')) + '</div><div class="account-menu-v050__security ' + (secure.available ? 'is-ok' : 'is-hold') + '"><span>' + escapeHtml(secure.available ? t('Защита устройства доступна', 'Device protection available') : t('Защита устройства недоступна', 'Device protection unavailable')) + '</span></div>' + actions + '</section><section class="account-menu-v050__pane account-menu-v050__pane--messenger"><div class="account-menu-v050__pane-head"><div><div class="account-menu-v050__eyebrow">Identity</div><strong>' + escapeHtml(identity.exists ? t('Защищена на этом устройстве', 'Protected on this device') : t('Ещё не создана', 'Not created yet')) + '</strong></div></div><p class="account-menu-v050__intro">' + escapeHtml(t('Идентификация нужна только сетевым функциям. Локальные модули Workspace работают без неё.', 'Identity is only needed for online features. Local Workspace modules work without it.')) + '</p></section></div>';
   }
 
   function accountSurfaceHtml() {
@@ -1596,7 +1602,7 @@
       ) : (
         '<section class="account-page-v1__card account-page-v1__card--primary">' +
           '<span class="account-page-v1__eyebrow">' + escapeHtml(t('ПОДКЛЮЧЕНИЕ', 'CONNECTION')) + '</span>' +
-          '<h3>' + escapeHtml(t('Подключить IRGEZTNE Account', 'Connect IRGEZTNE Account')) + '</h3>' +
+          '<h3>' + escapeHtml(t('Подключить IRGEZTNE Аккаунт', 'Connect IRGEZTNE Account')) + '</h3>' +
           '<p>' + escapeHtml(t(
             'Аккаунт нужен для Чата, Мастерской и других сетевых функций. Файлы и локальная работа Workspace доступны без входа.',
             'Account is used for Chat, Workshop and other online features. Files and local Workspace work remain available without sign-in.'
@@ -1646,8 +1652,8 @@
           '<div><span>Email</span><strong>' + escapeHtml(email || '—') + '</strong></div>' +
           '<div><span>@handle</span><strong>' + escapeHtml(handle ? '@' + handle : '—') + '</strong></div>' +
                   '</div>' +
-        '<p>' + escapeHtml(t('Публичный профиль и Account security меняются только через браузерную Account-поверхность, а не через общий Renderer Workspace.', 'Public profile and Account security are changed only through the browser Account surface, not through the shared Workspace Renderer.')) + '</p>' +
-        '<div class="account-v24__actions"><button type="button" data-account-surface-action="browser-account">' + escapeHtml(t('Открыть Account в браузере', 'Open Account in browser')) + '</button></div>' +
+        '<p>' + escapeHtml(t('Публичный профиль и Аккаунт security меняются только через браузерную Аккаунт-поверхность, а не через общий Renderer Workspace.', 'Public profile and Account security are changed only through the browser Account surface, not through the shared Workspace Renderer.')) + '</p>' +
+        '<div class="account-v24__actions"><button type="button" data-account-surface-action="browser-account">' + escapeHtml(t('Открыть Аккаунт в браузере', 'Open Account in browser')) + '</button></div>' +
       '</section>';
     } else if (accountSurfaceView === 'device') {
       content = '<section class="account-v24__panel">' +
@@ -1667,14 +1673,14 @@
           '<div><div><strong>Chat</strong><span>' + escapeHtml(t('Доступ только к Чату', 'Chat-only access')) + '</span></div>' + statusPill(t('по запросу', 'on demand'), 'ok') + '</div>' +
           '<div><div><strong>Workshop</strong><span>' + escapeHtml(t('Доступ только к Мастерской', 'Workshop-only access')) + '</span></div>' + statusPill(t('по запросу', 'on demand'), 'ok') + '</div>' +
         '</div>' +
-        '<p>' + escapeHtml(t('Chat и Workshop не получают master-сессию Account. Main выдаёт каждому сервису только его короткоживущий scoped grant.', 'Chat and Workshop never receive the Account master session. Main issues only a short-lived scoped grant for each service.')) + '</p>' +
+        '<p>' + escapeHtml(t('Chat и Workshop не получают master-сессию Аккаунт. Main выдаёт каждому сервису только его короткоживущий scoped grant.', 'Chat and Workshop never receive the Account master session. Main issues only a short-lived scoped grant for each service.')) + '</p>' +
       '</section>';
     } else if (accountSurfaceView === 'security') {
       content = '<section class="account-v24__panel">' +
         '<span class="account-v24__eyebrow">' + escapeHtml(t('БЕЗОПАСНОСТЬ', 'SECURITY')) + '</span>' +
-        '<h2>' + escapeHtml(t('Browser Account — для чувствительных действий', 'Browser Account for sensitive actions')) + '</h2>' +
+        '<h2>' + escapeHtml(t('Browser Аккаунт — для чувствительных действий', 'Browser Account for sensitive actions')) + '</h2>' +
         '<p>' + escapeHtml(t('Обычный вход подтверждается кодом из email. Ключ доступа (Passkey) остаётся дополнительной усиленной защитой для важных изменений и восстановления.', 'Normal sign-in may use an email code. Passkey remains optional stronger protection for sensitive changes and recovery.')) + '</p>' +
-        '<div class="account-v24__actions"><button type="button" data-account-surface-action="browser-account">' + escapeHtml(t('Открыть безопасность Account', 'Open Account security')) + '</button><button type="button" class="is-danger-soft" data-account-surface-action="logout">' + escapeHtml(t('Отключить Account от Workspace', 'Disconnect Account from Workspace')) + '</button></div>' +
+        '<div class="account-v24__actions"><button type="button" data-account-surface-action="browser-account">' + escapeHtml(t('Открыть безопасность Аккаунт', 'Open Account security')) + '</button><button type="button" class="is-danger-soft" data-account-surface-action="logout">' + escapeHtml(t('Отключить Аккаунт от Workspace', 'Disconnect Account from Workspace')) + '</button></div>' +
       '</section>';
     } else {
       content = '<section class="account-v24__panel account-v24__panel--accent">' +
@@ -1696,7 +1702,7 @@
         '<nav class="account-v24__nav" aria-label="Account">' +
           accountNavigationHtml() +
         '</nav>' +
-        '<div class="account-v24__rail-status">' + statusPill(t('Account подключён', 'Account connected'), 'ok') + '</div>' +
+        '<div class="account-v24__rail-status">' + statusPill(t('Аккаунт подключён', 'Account connected'), 'ok') + '</div>' +
       '</aside>' +
       '<main class="account-v24__main">' + content + '</main>' +
     '</div>';
@@ -1757,7 +1763,17 @@
       applyAccountUiState(root);
       try {
         if (action === 'identity-local-create') await createLocalIdentityOnly();
-        if (action === 'identity-recovery-provision') await provisionIdentityRecovery();
+        if (action === 'recovery-download') {
+          const ph = ensureRecoveryDraftPhrase();
+          if (ph) {
+            const b = new Blob(['IRGEZTNE Recovery (8 words)\nKeep offline on a separate USB drive from .json file:\n\n' + ph + '\n'], { type: 'text/plain;charset=utf-8' });
+            const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'IRGEZTNE-Recovery-Phrase.txt'; a.click();
+            recoveryAckChecked = true; renderAccountSurface();
+          }
+          return;
+        }
+        if (action === 'recovery-reprovision-open') { recoveryReprovisionOpen = true; recoveryAckChecked = false; recoveryPhraseVisible = true; renderAccountSurface(); return; }
+        if (action === 'identity-recovery-provision') { await provisionIdentityRecovery(); recoveryReprovisionOpen = false; recoveryAckChecked = false; renderAccountSurface(); return; }
         if (action === 'identity-recovery-test') await testIdentityRecovery();
         if (action === 'identity-recovery-restore') await restoreIdentityRecovery();
         if (action === 'identity-create') await createIdentityNetworkAccount();
@@ -1779,7 +1795,7 @@
     });
   }
 
-  function openAccountSurface() { return;
+  function openAccountSurface() {
     requestAccountSurface();
     window.setTimeout(() => {
       bindAccountSurface();
@@ -1908,7 +1924,7 @@
     if (connected) {
       accountActions = '' +
         '<div class="account-menu-v050__actions">' +
-          '<button type="button" class="is-primary" data-account-action="account">' + escapeHtml(t('Управление Account', 'Manage Account')) + '</button>' +
+          '<button type="button" class="is-primary" data-account-action="account">' + escapeHtml(t('Управление Аккаунт', 'Manage Account')) + '</button>' +
           '<button type="button" data-account-action="logout">' + escapeHtml(t('Выйти', 'Sign out')) + '</button>' +
         '</div>';
     } else if (pending) {
@@ -1929,7 +1945,7 @@
       accountActions = '' +
         '<div class="account-menu-v050__actions">' +
           '<button type="button" class="is-primary" data-account-action="desktop-connect" ' + (protectedAvailable ? '' : 'disabled') + '>' +
-            escapeHtml(t('Подключить Account', 'Connect Account')) +
+            escapeHtml(t('Подключить Аккаунт', 'Connect Account')) +
           '</button>' +
           '<button type="button" data-account-action="signup">' + escapeHtml(t('Создать аккаунт', 'Create account')) + '</button>' +
         '</div>' +
@@ -1951,8 +1967,8 @@
       ? (state.displayName || (status && status.account && status.account.profile && status.account.profile.display_name) || 'IRGEZTNE Account')
       : t('Локальный Workspace', 'Local Workspace');
     const identityDetail = connected
-      ? (state.email || (status && status.account && status.account.email) || t('Account подключён', 'Account connected'))
-      : t('Файлы и проекты остаются локальными без Account.', 'Files and projects remain local without Account.');
+      ? (state.email || (status && status.account && status.account.email) || t('Аккаунт подключён', 'Account connected'))
+      : t('Файлы и проекты остаются локальными без Аккаунт.', 'Files and projects remain local without Account.');
     const trustedDevice = status && status.device ? status.device : null;
 
     return '' +
@@ -1964,7 +1980,7 @@
             '<div><strong>' + escapeHtml(identityName) + '</strong><span>' + escapeHtml(identityDetail) + '</span></div>' +
           '</div>' +
           '<div class="account-menu-v044__status ' + (connected ? 'is-connected' : '') + '"><i></i>' +
-            escapeHtml(connected ? t('Подключено к Account', 'Connected to Account') : t('Локальный режим', 'Local mode')) +
+            escapeHtml(connected ? t('Подключено к Аккаунт', 'Connected to Account') : t('Локальный режим', 'Local mode')) +
           '</div>' +
           '<div class="account-menu-v050__security ' + (protectedAvailable ? 'is-ok' : 'is-hold') + '">' +
             '<span>' + escapeHtml(secureText) + '</span>' +
@@ -2046,7 +2062,7 @@
     menuAnchor = null;
   }
 
-  function toggleMenu(anchor) { return;
+  function toggleMenu(anchor) {
     const menu = ensureMenu();
     if (menu.classList.contains('hidden')) openMenuFrom(anchor || defaultMenuAnchor());
     else closeMenu();
