@@ -32,7 +32,7 @@
   let reactionBusy = false;
   const reactionChoices = ['👍', '❤️', '😂', '😮', '😢', '🐪'];
   let cachedStatus = null;
-  let cachedInvite = null;
+  let cachedInvite = null; try { localStorage.removeItem("irg_chat_last_invite_v1"); } catch (_) {} try { cachedInvite = JSON.parse(localStorage.getItem("irg_chat_last_invite_v1") || "null"); } catch (_) {}
   let chatActionBusy = false;
   let skipRefreshAfterRender = false;
   let refreshSerial = 0;
@@ -1215,7 +1215,7 @@
           '<span>' + esc(tr('Передай этот код только человеку, с которым хочешь начать защищённый разговор.', 'Share this code only with the person you want to start a secure conversation with.')) + '</span></div>' +
         '<div class="gl-remote-invite-code"><code data-gl-invite-code>' + esc(cachedInvite.token) + '</code>' +
           '<button type="button" data-gl-copy-invite>' + esc(tr('Копировать', 'Copy')) + '</button></div>' +
-        '<div class="gl-remote-wait"><i></i><span>' + esc(tr('Ожидаем второго участника и завершаем MLS‑защиту…', 'Waiting for the second participant and completing MLS security…')) + '</span></div>' +
+        '<div class="gl-remote-start-actions" style="margin-top:12px;"><button type="button" class="is-primary" data-gl-create-invite>Создать приглашение</button></div><div class="gl-remote-wait"><i></i><span>' + esc(tr('Ожидаем второго участника и завершаем MLS‑защиту…', 'Waiting for the second participant and completing MLS security…')) + '</span></div>' +
       '</div>';
     }
 
@@ -1231,10 +1231,11 @@
   }
 
   function remoteHandshakeHtml() {
+    if (cachedInvite && cachedInvite.token) return remoteStartHtml();
     return '<div class="gl-remote-start is-handshake"><div class="gl-remote-start-copy"><strong>' +
       esc(tr('Устанавливается защищённый разговор', 'Establishing the secure conversation')) + '</strong><span>' +
       esc(tr('Оба Workspace обмениваются только открытыми MLS‑данными. Ключи и текст сообщений серверу не передаются.', 'Both Workspace clients exchange only public MLS handshake data. Keys and message text are never sent to the server.')) +
-      '</span></div><div class="gl-remote-wait"><i></i><span>' + esc(tr('Подключение…', 'Connecting…')) + '</span></div></div>';
+      '</span></div><div class="gl-remote-start-actions" style="margin-top:12px;"><button type="button" class="is-primary" data-gl-create-invite>Создать приглашение</button></div><div class="gl-remote-wait"><i></i><span>' + esc(tr('Подключение…', 'Connecting…')) + '</span></div></div>';
   }
 
   function panelHtml() {
@@ -1303,7 +1304,7 @@
         replyComposerHtml() +
         editComposerHtml() +
         '<div class="gl-p1-compose">' +
-          (attachmentsReady ? '<button type="button" class="gl-p1-icon-btn" data-gl-attachment' + (transportPending ? ' disabled aria-disabled="true"' : '') + ' title="' + esc(tr('Прикрепить файл', 'Attach file')) + '" aria-label="' + esc(tr('Прикрепить файл', 'Attach file')) + '">' + uiIcon('plus') + '</button>' : '') +
+          "<button type=\"button\" class=\"gl-p1-icon-btn\" data-gl-plus-menu title=\"Вложения и смайлики\">+</button>" +
           '<textarea data-gl-compose maxlength="65536" rows="1"' + (transportPending ? ' disabled' : '') + ' placeholder="' + esc(transportPending ? (hasConversation ? tr('Устанавливается защищённое соединение…', 'Establishing a secure connection…') : tr('Выберите разговор или примите приглашение', 'Choose a conversation or accept an invitation')) : tr('Сообщение', 'Message')) + '"></textarea>' +
           '<button type="button" data-gl-send class="gl-p1-send"' + (transportPending ? ' disabled aria-disabled="true"' : '') + ' title="' + esc(tr('Отправить', 'Send')) + '">' + uiIcon('send') + '</button>' +
         '</div>' +
@@ -1465,7 +1466,7 @@
       if (!result || !result.ok || !result.invite) {
         throw new Error(result && result.error && result.error.message || tr('Не удалось создать приглашение', 'Could not create invite'));
       }
-      cachedInvite = result.invite;
+      cachedInvite = result.invite; try { localStorage.setItem("irg_chat_last_invite_v1", JSON.stringify(cachedInvite)); } catch (_) {}
       if (result.conversation) cachedConversation = result.conversation;
       await refreshAll();
     } catch (error) {
@@ -2038,3 +2039,5 @@
   });
 
 })();
+
+(function(){const em=["😀","😂","😊","😍","👍","🔥","🎉","🤝","💡","✅","❤️","🙏"];document.addEventListener("click",function(e){const btn=e.target&&e.target.closest?e.target.closest("[data-gl-plus-menu]"):null;let pop=document.getElementById("irg-chat-plus-popover");if(btn){e.preventDefault();if(pop){pop.remove();return;}const r=btn.getBoundingClientRect();pop=document.createElement("div");pop.id="irg-chat-plus-popover";pop.style.cssText="position:fixed;left:"+Math.max(12,r.left)+"px;bottom:"+(window.innerHeight-r.top+8)+"px;z-index:9999;width:250px;padding:10px;border-radius:14px;background:#0d2036;border:1px solid rgba(104,178,255,.35);box-shadow:0 14px 34px rgba(0,0,0,.5);color:#eaf4ff;";const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:8px;";em.forEach(function(x){const b=document.createElement("button");b.type="button";b.textContent=x;b.style.cssText="font-size:18px;padding:4px;border:0;border-radius:8px;background:rgba(255,255,255,.05);cursor:pointer;";b.onclick=function(){const ta=document.querySelector("[data-gl-compose]");if(ta&&!ta.disabled){ta.value+=x;ta.focus();}pop.remove();};grid.appendChild(b);});const fileBtn=document.createElement("button");fileBtn.type="button";fileBtn.setAttribute("data-gl-attachment","1");fileBtn.textContent="📎 Прикрепить файл";fileBtn.style.cssText="width:100%;padding:8px 10px;border-radius:9px;border:1px solid rgba(104,178,255,.28);background:rgba(24,58,96,.55);color:#dceeff;font-size:12.5px;text-align:left;cursor:pointer;";fileBtn.onclick=function(){pop.remove();};pop.appendChild(grid);pop.appendChild(fileBtn);document.body.appendChild(pop);return;}if(pop&&!pop.contains(e.target))pop.remove();});})();
