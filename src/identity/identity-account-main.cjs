@@ -474,6 +474,8 @@ function createIdentityAccountController({
     return { ...(await getStatus()), verified:Boolean(response?.verified) };
   }
 
+  const serviceGrantCache = new Map();
+  const serviceGrantInFlight = new Map();
   async function acquireServiceGrant(serviceName) {
     await ensureNetwork();
     const identity = await requireExistingIdentity();
@@ -481,14 +483,25 @@ function createIdentityAccountController({
       throw typedError('IDENTITY_RECOVERY_NOT_PROVISIONED', 'Recovery package must be provisioned before connected service authorization.');
     }
     const definition = serviceGrantDefinition(serviceName);
-    await syncIdentityJournal();
-    const response = await accountRequest(
-      '/v1/account/identity/services/grant',
-      'POST',
-      [ACCOUNT_SERVICE_GRANT_SCOPE],
-      { service:definition.service, scopes:[...definition.scopes] }
-    );
-    return cleanServiceGrant(response?.grant, definition, Math.floor(now()/1000));
+    const cacheKey = String(identity.identity_id || '') + ':' + definition.service;
+    const nowSec = Math.floor(now() / 1000);
+    const cached = serviceGrantCache.get(cacheKey);
+    if (cached && Number(cached.expires_at || 0) - 30 > nowSec) return cached;
+    if (serviceGrantInFlight.has(cacheKey)) return serviceGrantInFlight.get(cacheKey);
+    const job = (async () => {
+      await syncIdentityJournal();
+      const response = await accountRequest(
+        '/v1/account/identity/services/grant',
+        'POST',
+        [ACCOUNT_SERVICE_GRANT_SCOPE],
+        { service:definition.service, scopes:[...definition.scopes] }
+      );
+      const grant = cleanServiceGrant(response?.grant, definition, Math.floor(now()/1000));
+      serviceGrantCache.set(cacheKey, grant);
+      return grant;
+    })();
+    serviceGrantInFlight.set(cacheKey, job);
+    try { return await job; } finally { serviceGrantInFlight.delete(cacheKey); }
   }
 
   async function disconnectLocal() {

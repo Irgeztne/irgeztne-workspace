@@ -1968,10 +1968,15 @@
     window.addEventListener('mouseup', onPointerUp);
     document.addEventListener('irg:language-changed', rerender);
     window.addEventListener('irg:language-changed', rerender);
+    let refreshInFlight = false;
     const pollTimer = window.setInterval(() => {
-      if (!document.querySelector('[data-gl-root]')) return;
-      if (!cachedStatus || String(cachedStatus.mode || '').startsWith('remote-')) void refreshAll();
-    }, 4000);
+      const r = document.querySelector('[data-gl-root]');
+      if (!r || r.offsetParent === null || refreshInFlight) return;
+      if (!cachedStatus || String(cachedStatus.mode || '').startsWith('remote-')) {
+        refreshInFlight = true;
+        Promise.resolve(refreshAll()).finally(() => { refreshInFlight = false; });
+      }
+    }, 5000);
     window.addEventListener('beforeunload', () => window.clearInterval(pollTimer), { once: true });
   }
 
