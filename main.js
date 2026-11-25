@@ -3346,6 +3346,23 @@ function registerIpcHandlers() {
     );
   });
 
+  ipcMain.handle('ns:account:pickAvatar', async (event) => {
+    assertTrustedSender(event);
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const res = await dialog.showOpenDialog(owner || undefined, {
+      title: 'Select Avatar Image',
+      properties: ['openFile'],
+      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
+    });
+    if (!res || res.canceled || !res.filePaths || !res.filePaths.length) return { ok: false, canceled: true };
+    const fp = res.filePaths.at(0);
+    const ext = path.extname(fp).toLowerCase();
+    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    const buf = fs.readFileSync(fp);
+    if (buf.length > 10 * 1024 * 1024) return { ok: false, error: 'TOO_LARGE' };
+    return { ok: true, dataUrl: 'data:' + mime + ';base64,' + buf.toString('base64') };
+  });
+
   ipcMain.handle('ns:webstudio:media:importImage', async (event, payload) => {
     assertTrustedSender(event);
 

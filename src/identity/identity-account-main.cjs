@@ -68,13 +68,30 @@ function cleanAccount(value) {
   if (!account) return null;
   const status = String(account.status || '');
   if (!String(account.account_id || '') || !status) return null;
+  const w = account.workshop && typeof account.workshop === 'object' ? account.workshop : {};
   return Object.freeze({
     account_id: String(account.account_id),
     status,
     security_version: Number(account.security_version || 0),
     profile: Object.freeze({
       display_name: String(account.profile?.display_name || ''),
-      handle: account.profile?.handle ? String(account.profile.handle) : null
+      handle: account.profile?.handle ? String(account.profile.handle) : null,
+      avatar_data_url: account.profile?.avatar_data_url ? String(account.profile.avatar_data_url) : null,
+      bio: String(account.profile?.bio || ''),
+      contact_email: account.profile?.contact_email ? String(account.profile.contact_email) : null
+    }),
+    workshop: Object.freeze({
+      developer_status: String(w.developer_status || 'OBSERVER'),
+      portfolio_url: w.portfolio_url ? String(w.portfolio_url) : null,
+      portfolio_verified: Boolean(w.portfolio_verified),
+      portfolio_verify_token: w.portfolio_verify_token ? String(w.portfolio_verify_token) : null,
+      showcase_url: w.showcase_url ? String(w.showcase_url) : null,
+      specialization: String(w.specialization || ''),
+      reputation_score: Number(w.reputation_score || 0),
+      published_works_count: Number(w.published_works_count || 0),
+      verified_reviews_count: Number(w.verified_reviews_count || 0),
+      workshop_public: w.workshop_public === undefined ? true : Boolean(w.workshop_public),
+      accept_collabs: w.accept_collabs === undefined ? true : Boolean(w.accept_collabs)
     })
   });
 }
@@ -413,6 +430,30 @@ function createIdentityAccountController({
       }
       body.handle = rawHandle || null;
     }
+    if (Object.prototype.hasOwnProperty.call(payload, 'avatar_data_url')) {
+      body.avatar_data_url = payload.avatar_data_url ? String(payload.avatar_data_url).trim() : null;
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, 'bio')) {
+      body.bio = String(payload.bio ?? '').normalize('NFC').trim().slice(0, 280);
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, 'contact_email')) {
+      body.contact_email = payload.contact_email ? String(payload.contact_email).trim() : null;
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, 'portfolio_url')) {
+      body.portfolio_url = payload.portfolio_url ? String(payload.portfolio_url).trim() : null;
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, 'showcase_url')) {
+      body.showcase_url = payload.showcase_url ? String(payload.showcase_url).trim() : null;
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, 'specialization')) {
+      body.specialization = String(payload.specialization ?? '').trim().slice(0, 80);
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, 'workshop_public')) {
+      body.workshop_public = Boolean(payload.workshop_public);
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, 'accept_collabs')) {
+      body.accept_collabs = Boolean(payload.accept_collabs);
+    }
     if (!Object.keys(body).length) throw typedError('PROFILE_UPDATE_EMPTY', 'No profile fields were supplied.');
     await syncIdentityJournal();
     const response = await accountRequest('/v1/account/identity/profile', 'POST', [ACCOUNT_PROFILE_SCOPE], body);
@@ -420,6 +461,17 @@ function createIdentityAccountController({
     if (!account) throw typedError('ACCOUNT_PROFILE_RESPONSE_INVALID', 'Account service returned an invalid updated profile.');
     writeCache(account);
     return { ...(await getStatus()), changed:Boolean(response?.changed) };
+  }
+
+  async function verifyWorkshopSite() {
+    await ensureNetwork();
+    await requireExistingIdentity();
+    await syncIdentityJournal();
+    const response = await accountRequest('/v1/account/identity/workshop/verify-site', 'POST', [ACCOUNT_PROFILE_SCOPE], {});
+    const account = cleanAccount(response?.account);
+    if (!account) throw typedError('ACCOUNT_PROFILE_RESPONSE_INVALID', 'Account service returned an invalid updated profile.');
+    writeCache(account);
+    return { ...(await getStatus()), verified:Boolean(response?.verified) };
   }
 
   async function acquireServiceGrant(serviceName) {
@@ -445,7 +497,7 @@ function createIdentityAccountController({
     return getStatus();
   }
 
-  return Object.freeze({ getStatus, createAccount, refreshAccount, updateProfile, disconnectLocal, networkStatus, syncIdentityJournalForMain:syncIdentityJournal, acquireServiceGrantForMain:acquireServiceGrant });
+  return Object.freeze({ getStatus, createAccount, refreshAccount, updateProfile, verifyWorkshopSite, disconnectLocal, networkStatus, syncIdentityJournalForMain:syncIdentityJournal, acquireServiceGrantForMain:acquireServiceGrant });
 }
 
 function registerIdentityAccountIpc({ ipcMain, assertTrustedSender, getController }) {
@@ -470,6 +522,7 @@ function registerIdentityAccountIpc({ ipcMain, assertTrustedSender, getControlle
   ipcMain.handle('identity-account:create', guarded((controller) => controller.createAccount()));
   ipcMain.handle('identity-account:refresh', guarded((controller) => controller.refreshAccount()));
   ipcMain.handle('identity-account:update-profile', guarded((controller, payload) => controller.updateProfile(payload)));
+  ipcMain.handle('identity-account:verify-workshop-site', guarded((controller) => controller.verifyWorkshopSite()));
   ipcMain.handle('identity-account:disconnect-local', guarded((controller) => controller.disconnectLocal()));
 }
 

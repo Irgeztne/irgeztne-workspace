@@ -31,6 +31,7 @@ loadNotes: () => ipcRenderer.invoke('ns:notes:load'),
   },
   saveTemplateFile: (payload) => ipcRenderer.invoke('ns:templates:save', payload),
   importSiteVideo: (payload) => ipcRenderer.invoke('ns:webstudio:media:importVideo', payload),
+  pickAccountAvatar: () => ipcRenderer.invoke('ns:account:pickAvatar'),
   importSiteImage: (payload) => ipcRenderer.invoke('ns:webstudio:media:importImage', payload),
   materializeSitePreview: (payload) => ipcRenderer.invoke('ns:preview:materialize', payload),
   exportSiteZip: (payload) => ipcRenderer.invoke('ns:export:zip', payload),
@@ -168,6 +169,7 @@ contextBridge.exposeInMainWorld('irgeztneIdentityAccount', Object.freeze({
   createAccount: () => ipcRenderer.invoke('identity-account:create'),
   refreshAccount: () => ipcRenderer.invoke('identity-account:refresh'),
   updateProfile: (payload) => ipcRenderer.invoke('identity-account:update-profile', payload),
+  verifyWorkshopSite: () => ipcRenderer.invoke('identity-account:verify-workshop-site'),
   disconnectLocal: () => ipcRenderer.invoke('identity-account:disconnect-local')
 }));
 

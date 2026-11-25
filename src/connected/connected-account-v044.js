@@ -22,6 +22,7 @@
   let accountUiNotice = null;
   let recoveryDraftPhrase = '';
   let recoveryPhraseVisible = false;
+  let avatarDraftDataUrl = undefined;
   let recoveryReprovisionOpen = false;
   let recoveryAckChecked = false;
 
@@ -360,24 +361,50 @@
     return node ? String(node.value || '') : '';
   }
 
+  function accountProfileCheckedValue(name, fallback = true) {
+    const root = accountSurfaceRoot();
+    const node = root ? root.querySelector('[data-account-profile-input="' + name + '"]') : null;
+    return node ? Boolean(node.checked) : fallback;
+  }
   async function updateIdentityNetworkProfile() {
     const bridge = identityAccountBridge();
     if (!bridge || typeof bridge.updateProfile !== 'function') return null;
-    const displayName = accountProfileInputValue('display-name').trim();
-    const handle = accountProfileInputValue('handle').trim().replace(/^@+/, '').toLowerCase();
-    const result = await bridge.updateProfile({
-      display_name: displayName,
-      handle: handle || null
-    });
+    const req = {
+      display_name: accountProfileInputValue('display-name').trim(),
+      handle: accountProfileInputValue('handle').trim().replace(/^@+/, '').toLowerCase() || null,
+      contact_email: accountProfileInputValue('contact-email').trim() || null,
+      bio: accountProfileInputValue('bio').trim(),
+      specialization: accountProfileInputValue('specialization').trim(),
+      portfolio_url: accountProfileInputValue('portfolio-url').trim() || null,
+      showcase_url: accountProfileInputValue('showcase-url').trim() || null,
+      workshop_public: accountProfileCheckedValue('workshop-public', true),
+      accept_collabs: accountProfileCheckedValue('accept-collabs', true)
+    };
+    if (avatarDraftDataUrl !== undefined) req.avatar_data_url = avatarDraftDataUrl;
+    const result = await bridge.updateProfile(req);
     const message = identityOperationMessage(result, t(
       'Не удалось обновить профиль IRGEZTNE Account.',
       'Could not update the IRGEZTNE Account profile.'
     ));
     if (message) setAccountNotice('error', message);
     if (result && result.ok !== false) {
+      avatarDraftDataUrl = undefined;
       cachedIdentityAccountStatus = result;
       syncPublicIdentityFromAccountStatus();
-      setAccountNotice('success', t('Профиль сохранён.', 'Profile saved.'));
+      setAccountNotice('success', t('Профиль, контакты и настройки Мастерской сохранены.', 'Profile, contacts and Workshop settings saved.'));
+    }
+    return result;
+  }
+  async function verifyIdentityWorkshopWebsite() {
+    const bridge = identityAccountBridge();
+    if (!bridge || typeof bridge.verifyWorkshopSite !== 'function') return null;
+    const result = await bridge.verifyWorkshopSite();
+    const message = identityOperationMessage(result, t('Не удалось подтвердить сайт. Проверьте meta-тег в <head> главной страницы.', 'Could not verify website. Check the meta tag in your homepage <head>.'));
+    if (message) setAccountNotice('error', message);
+    if (result && result.ok !== false) {
+      cachedIdentityAccountStatus = result;
+      syncPublicIdentityFromAccountStatus();
+      setAccountNotice('success', t('Сайт подтверждён! Статус «Проверенный разработчик» активирован.', 'Website verified! «Verified Developer» status activated.'));
     }
     return result;
   }
@@ -1433,19 +1460,18 @@
         content = accountSectionHeader('profile', t('Профиль', 'Profile'), t('Ваше имя, @handle и приватные данные аккаунта для сетевых функций IRGEZTNE Workspace.', 'Your name, @handle and private Account data for IRGEZTNE Workspace online features.')) +
           '<div class="account-v24__profile-grid">' +
             '<section class="account-v24__panel account-v24__profile-card">' +
-              '<div class="account-v24__profile-head"><div class="account-v24__avatar" aria-hidden="true">' + escapeHtml(initials) + '</div><div><h2>' + escapeHtml(displayName || (handle ? '@' + handle : t('Профиль IRGEZTNE', 'IRGEZTNE profile'))) + '</h2><p>' + escapeHtml(t('Основная информация', 'Primary information')) + '</p></div>' + statusPill(accountStatusLabel, accountStatusKind) + '</div>' +
+              '<div class="account-v24__profile-head"><div class="account-v24__avatar" style="overflow:hidden;padding:0;">' + ((avatarDraftDataUrl !== undefined ? avatarDraftDataUrl : profile.avatar_data_url) ? '<img src="' + escapeHtml(avatarDraftDataUrl !== undefined ? avatarDraftDataUrl : profile.avatar_data_url) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;" />' : escapeHtml(initials)) + '</div><div><h2>' + escapeHtml(displayName || (handle ? '@' + handle : t('Профиль IRGEZTNE', 'IRGEZTNE profile'))) + '</h2><p>' + escapeHtml(t('Основная информация', 'Primary information')) + '</p></div>' + statusPill(accountStatusLabel, accountStatusKind) + '</div><div class="account-v24__recovery-tools" style="margin-top:12px;"><input type="file" accept="image/png,image/jpeg,image/webp" data-account-avatar-file style="display:none;" /><button type="button" data-account-surface-action="avatar-pick">' + escapeHtml(t('Загрузить фото', 'Upload photo')) + '</button>' + ((avatarDraftDataUrl !== undefined ? avatarDraftDataUrl : profile.avatar_data_url) ? '<button type="button" data-account-surface-action="avatar-clear">' + escapeHtml(t('Удалить фото', 'Remove photo')) + '</button>' : '') + '</div>' +
               '<label class="account-v24__field">' + escapeHtml(t('Отображаемое имя', 'Display name')) +
                 '<input type="text" maxlength="80" data-account-profile-input="display-name" value="' + escapeHtml(displayName) + '" placeholder="' + escapeHtml(t('Необязательно', 'Optional')) + '" ' + (accountActive ? '' : 'disabled') + ' /></label>' +
               '<label class="account-v24__field">@handle' +
                 '<input type="text" maxlength="30" data-account-profile-input="handle" value="' + escapeHtml(handle) + '" placeholder="example_name" autocapitalize="off" autocomplete="off" spellcheck="false" ' + (accountActive ? '' : 'disabled') + ' /></label>' +
               '<span class="account-v24__field-hint">' + escapeHtml(t('3–30 символов: латинские буквы, цифры и _. Между изменениями действует период ожидания.', '3–30 characters: letters, digits and _. A waiting period applies between changes.')) + '</span>' +
-              '<div class="account-v24__actions"><button type="button" class="is-primary" data-account-surface-action="identity-profile-save" ' + (accountActive ? '' : 'disabled') + '>' + escapeHtml(t('Сохранить изменения', 'Save changes')) + '</button></div>' +
             '</section>' +
             '<section class="account-v24__panel account-v24__contact-card"><div class="account-v24__card-title">' + accountIcon('chat') + '<div><h2>' + escapeHtml(t('Контактная информация', 'Contact information')) + '</h2><p>' + escapeHtml(t('Приватные данные только для важных сообщений Аккаунт.', 'Private data used only for important Account messages.')) + '</p></div></div>' +
-              '<div class="account-v24__data-row"><span>Email</span><strong>' + escapeHtml(contactEmail || t('Не добавлен', 'Not added')) + '</strong></div>' +
+              '<label class="account-v24__field">Email<input type="email" maxlength="160" data-account-profile-input="contact-email" value="' + escapeHtml(String(profile.contact_email || contactEmail || '')) + '" placeholder="maker@example.com" /></label><label class="account-v24__field">' + escapeHtml(t('О себе (Bio)', 'About (Bio)')) + '<textarea rows="2" maxlength="280" data-account-profile-input="bio">' + escapeHtml(String(profile.bio || '')) + '</textarea></label>' +
               '<p class="account-v24__muted">' + escapeHtml(t('Email не показывается публично. Для входа и восстановления используется Идентификация.', 'Email is not public. Identity is used for sign-in and recovery.')) + '</p>' +
             '</section>' +
-          '</div>' +
+          '</div>' + (function(){ const ws = account.workshop || {}; const tok = String(ws.portfolio_verify_token || ''); const st = String(ws.developer_status || 'OBSERVER'); const stLbl = st === 'VERIFIED_DEVELOPER' || st === 'MASTER_MAKER' ? t('Проверенный разработчик', 'Verified Developer') : st === 'APPLICANT' ? t('Сайт на проверке', 'Verification pending') : t('Участник', 'Member'); const specs = ['', 'HTML / CSS и вёрстка', 'UI / Веб-дизайн', 'Анимации и интерактив', 'Дизайн-системы и шаблоны', 'Full-Stack'].map((v) => '<option value="' + escapeHtml(v) + '"' + (String(ws.specialization || '') === v ? ' selected' : '') + '>' + escapeHtml(v || t('Выберите специализацию', 'Select specialization')) + '</option>').join(''); return '<section class="account-v24__panel" style="margin-top:16px;"><div class="account-v24__card-title" style="justify-content:space-between;"><div style="display:flex;align-items:center;gap:12px;">' + accountIcon('workshop') + '<div><h2>' + escapeHtml(t('Веб-разработчик Мастерской', 'Workshop Web Developer')) + '</h2><p>' + escapeHtml(t('Рейтинг: ', 'Rating: ')) + Number(ws.reputation_score || 0) + ' · ' + escapeHtml(stLbl) + '</p></div></div>' + statusPill(stLbl, ws.portfolio_verified ? 'ok' : 'neutral') + '</div><div class="account-v24__profile-grid"><div><label class="account-v24__field">' + escapeHtml(t('Специализация', 'Specialization')) + '<select data-account-profile-input="specialization" style="width:100%;margin-top:9px;padding:12px 14px;border:1px solid rgba(121,168,217,.48);border-radius:11px;background:rgba(4,19,38,.92);color:#edf7ff;">' + specs + '</select></label><label class="account-v24__field">' + escapeHtml(t('Личный HTML/CSS-сайт или портфолио', 'Personal HTML/CSS website or portfolio')) + '<input type="url" maxlength="240" data-account-profile-input="portfolio-url" value="' + escapeHtml(String(ws.portfolio_url || '')) + '" placeholder="https://my-studio.com" /></label><label class="account-v24__field">' + escapeHtml(t('Дополнительная ссылка (необязательно)', 'Extra showcase link (optional)')) + '<input type="url" maxlength="240" data-account-profile-input="showcase-url" value="' + escapeHtml(String(ws.showcase_url || '')) + '" placeholder="https://..." /></label></div><div>' + (ws.portfolio_url && tok && !ws.portfolio_verified ? '<div class="account-v24__warning-note" style="margin-top:18px;flex-direction:column;align-items:stretch;"><strong>' + escapeHtml(t('Добавьте тег в head главной страницы сайта:', 'Add tag to homepage head:')) + '</strong><code style="margin-top:6px;font-size:12px;word-break:break-all;">&lt;meta name="irgeztne-maker" content="' + escapeHtml(tok) + '"&gt;</code><div class="account-v24__recovery-tools" style="margin-top:8px;"><button type="button" data-account-surface-action="workshop-copy-meta">' + escapeHtml(t('Копировать тег', 'Copy tag')) + '</button><button type="button" data-account-surface-action="workshop-verify-site">' + escapeHtml(t('Проверить мой сайт', 'Verify my website')) + '</button></div></div>' : '<div class="account-v24__warning-note" style="margin-top:18px;">' + accountIcon('info') + '<div><strong>' + escapeHtml(t('Защита каталога от спама', 'Catalog anti-spam')) + '</strong><span>' + escapeHtml(t('Публиковать работы могут только разработчики с подтверждённым сайтом. Рейтинг начисляется сервером.', 'Only developers with a verified website can publish. Rating is server-verified.')) + '</span></div></div>') + '<label class="account-v24__check" style="margin-top:12px;"><input type="checkbox" data-account-profile-input="workshop-public"' + (ws.workshop_public === false ? '' : ' checked') + ' /><span>' + escapeHtml(t('Показывать карточку автора в каталоге Мастерской', 'Show author card in Workshop directory')) + '</span></label><label class="account-v24__check" style="margin-top:8px;"><input type="checkbox" data-account-profile-input="accept-collabs"' + (ws.accept_collabs === false ? '' : ' checked') + ' /><span>' + escapeHtml(t('Открыт к совместным проектам и заказам', 'Open to collaborations and requests')) + '</span></label></div></div><div class="account-v24__actions">' + escapeHtml(t('Сохранить профиль и настройки', 'Save profile & settings')) + '</button></div></section>'; })() +
           '<div class="account-v24__card-grid is-four">' +
             '<section class="account-v24__panel account-v24__mini-card"><div class="account-v24__card-title">' + accountIcon('profile') + '<div><h2>' + escapeHtml(t('Статус аккаунта', 'Account status')) + '</h2><p>' + escapeHtml(accountStatusLabel) + '</p></div></div>' + accountStatusDot(accountActive ? t('Активен', 'Active') : t('Ограничен', 'Limited'), accountStatusKind) + '</section>' +
             '<section class="account-v24__panel account-v24__mini-card"><div class="account-v24__card-title">' + accountIcon('services') + '<div><h2>' + escapeHtml(t('Доступ к сервисам', 'Service access')) + '</h2><p>Chat · Workshop Online</p></div></div><button type="button" class="account-v24__text-link" data-account-surface-view="services">' + escapeHtml(t('Открыть сервисы', 'Open services')) + '</button></section>' +
@@ -1489,7 +1515,7 @@
           '<section class="account-v24__info-banner"><span>' + accountIcon('info') + '</span><div><h2>' + escapeHtml(t('Доступные сервисы', 'Available services')) + '</h2><p>' + escapeHtml(t('Каждый сервис подключается отдельно и получает только своё ограниченное разрешение.', 'Each service connects separately and receives only its own limited authorization.')) + '</p></div></section>' +
           '<div class="account-v24__service-cards">' +
             '<section class="account-v24__panel account-v24__service-card"><div class="account-v24__service-head"><span class="account-v24__service-icon">' + accountIcon('chat') + '</span><div><h2>Chat</h2><p>' + escapeHtml(t('Защищённые личные разговоры внутри IRGEZTNE.', 'Secure direct conversations inside IRGEZTNE.')) + '</p></div>' + statusPill(accountActive ? t('Доступен', 'Available') : t('Нужен активный Аккаунт', 'Active Account required'), accountActive ? 'ok' : 'warn') + '</div><p>' + escapeHtml(t('При открытии Chat Main-процесс получает короткоживущее разрешение только для Chat. Master-сессия и ключи Идентификация в Chat не передаются.', 'When Chat opens, Main receives a short-lived Chat-only authorization. The Account master session and Identity keys are never exposed to Chat.')) + '</p><ul class="account-v24__feature-list"><li>' + escapeHtml(t('Отдельный Chat-scoped доступ', 'Separate Chat-scoped access')) + '</li><li>' + escapeHtml(t('Без доступа к Workshop', 'No Workshop access')) + '</li></ul></section>' +
-            '<section class="account-v24__panel account-v24__service-card"><div class="account-v24__service-head"><span class="account-v24__service-icon">' + accountIcon('workshop') + '</span><div><h2>Workshop Online</h2><p>' + escapeHtml(t('Совместная работа и публикация проектов в Мастерской.', 'Collaboration and project publishing in Workshop.')) + '</p></div>' + statusPill(t('Не подключён', 'Not connected'), 'warn') + '</div><p>' + escapeHtml(t('Онлайн-публикация пока не включена. Workshop запросит собственное разрешение отдельно от Chat.', 'Online publishing is not enabled yet. Workshop will request its own permission separately from Chat.')) + '</p><ul class="account-v24__feature-list"><li>' + escapeHtml(t('Отдельный Workshop-scoped доступ', 'Separate Workshop-scoped access')) + '</li><li>' + escapeHtml(t('Без доступа к Chat', 'No Chat access')) + '</li></ul></section>' +
+            '<section class="account-v24__panel account-v24__service-card"><div class="account-v24__service-head"><span class="account-v24__service-icon">' + accountIcon('workshop') + '</span><div><h2>Workshop Online</h2><p>' + escapeHtml(t('Совместная работа и публикация проектов в Мастерской.', 'Collaboration and project publishing in Workshop.')) + '</p></div>' + statusPill(t('Не подключён', 'Not connected'), 'warn') + '</div><p>' + escapeHtml(t('Укажите свой HTML/CSS-сайт в Профиле, чтобы получить статус проверенного разработчика и публиковать проекты.', 'Add your HTML/CSS website in Profile to become a verified developer and publish projects.')) + '</p><ul class="account-v24__feature-list"><li>' + escapeHtml(t('Отдельный Workshop-scoped доступ', 'Separate Workshop-scoped access')) + '</li><li>' + escapeHtml(t('Без доступа к Chat', 'No Chat access')) + '</li></ul></section>' +
           '</div>' +
           '<section class="account-v24__privacy-note">' + accountIcon('security') + '<div><strong>' + escapeHtml(t('Изоляция сервисов', 'Service isolation')) + '</strong><span>' + escapeHtml(t('Каждый сервис получает только собственное ограниченное разрешение. Подключение одного сервиса не открывает доступ другому.', 'Each service receives only its own limited permission. Connecting one service does not grant access to another.')) + '</span></div></section>';
       } else if (accountSurfaceView === 'info') {
@@ -1778,6 +1804,10 @@
         if (action === 'identity-recovery-restore') await restoreIdentityRecovery();
         if (action === 'identity-create') await createIdentityNetworkAccount();
         if (action === 'identity-refresh') await refreshIdentityNetworkAccount();
+        if (action === 'avatar-pick') { const inp = root.querySelector('[data-account-avatar-file]'); if (inp) inp.click(); return; }
+        if (action === 'avatar-clear') { avatarDraftDataUrl = null; renderAccountSurface(); return; }
+        if (action === 'workshop-copy-meta') { const tok = cachedIdentityAccountStatus?.account?.workshop?.portfolio_verify_token; if (tok && navigator.clipboard) { await navigator.clipboard.writeText('<meta name="irgeztne-maker" content="' + tok + '">'); setAccountNotice('success', t('Тег скопирован.', 'Tag copied.')); renderAccountSurface(); } return; }
+        if (action === 'workshop-verify-site') { await verifyIdentityWorkshopWebsite(); return; }
         if (action === 'identity-profile-save') await updateIdentityNetworkProfile();
         if (action === 'identity-disconnect-local') await disconnectIdentityNetworkAccount();
         if (action === 'legacy-account') openAccount('account');
@@ -1803,7 +1833,7 @@
       ensureAccountCompletionStyles();
       renderAccountSurface();
       scheduleAccountShellHeaderSync();
-      void refreshAccountStatus().then(() => {
+      void Promise.all([refreshAccountStatus(), refreshIdentityNetworkAccount()]).then(() => {
         renderAccountSurface();
         scheduleAccountShellHeaderSync();
       });

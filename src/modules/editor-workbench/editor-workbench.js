@@ -111,6 +111,12 @@
   // IRGEZTNE_WORKBENCH_COMPONENT_LIBRARY_R1W9F1
   function setBlocksPanelOpenR1W9F1(open) {
     if (!blocksPanelR1W9F1) return;
+    const bk = blocksPanelR1W9F1.querySelector("[data-blocks-kicker]");
+    const bt = blocksPanelR1W9F1.querySelector("[data-blocks-title]");
+    const bh = blocksPanelR1W9F1.querySelector("[data-blocks-help]");
+    if (bk) bk.textContent = localText("WORKSHOP", "МАСТЕРСКАЯ");
+    if (bt) bt.textContent = localText("Blocks", "Блоки");
+    if (bh) bh.textContent = localText("Installed components available to insert into the current page.", "Установленные компоненты доступны для вставки в текущую страницу.");
     if (open && widgetsPanelR1W9G) widgetsPanelR1W9G.hidden = true;
     blocksPanelR1W9F1.hidden = !open;
     if (blocksButtonR1W9F1) {
@@ -202,6 +208,7 @@
   // Site Widget management is a stable top-level popover. It must never chase
   // the structural block handle or consume permanent space above page content.
   function positionWidgetsPanelR1W9H2() {
+    if (widgetsPanelR1W9G && widgetsPanelR1W9G.dataset.userDragged === "1") return;
     if (!widgetsPanelR1W9G || widgetsPanelR1W9G.hidden || !shell || !editor) return;
     const shellRect = shell.getBoundingClientRect();
     const editorRect = editor.getBoundingClientRect();
@@ -288,6 +295,12 @@
     const panelTitle = document.querySelector('[data-widgets-title]');
     const help = document.querySelector('[data-widgets-help]');
     if (panelTitle) panelTitle.textContent = localText('Site Widgets', 'Виджеты сайта');
+    const wk = document.querySelector('#ewbWidgetsPanel .ewb-kicker');
+    if (wk) wk.textContent = localText('WORKSHOP', 'МАСТЕРСКАЯ');
+    const wTop = document.querySelector('.ewb-top-widgets-r1w9h');
+    if (wTop) wTop.textContent = localText('Site Widgets', 'Виджеты сайта');
+    const bTop = document.querySelector('.ewb-top-blocks-r1w9f1');
+    if (bTop) bTop.textContent = localText('Blocks', 'Блоки');
     if (help) help.textContent = localText(
       'Choose a Widget, configure it, choose placement, then add it to the site.',
       'Выберите Widget, настройте его, выберите размещение и только потом добавьте на сайт.'
@@ -910,7 +923,18 @@
   }
 
   function setBlockMenuOpenR1W9F6(open) {
+    const bLabels = {
+      "block-insert-after": localText("+ Insert block after", "+ Вставить блок после"),
+      "block-move-up": localText("↑ Move up", "↑ Выше"),
+      "block-move-down": localText("↓ Move down", "↓ Ниже"),
+      "block-delete": localText("Delete block", "Удалить блок")
+    };
+    Object.keys(bLabels).forEach(function (a) {
+      const el = document.querySelector("#ewbBlockMenu [data-action=\"" + a + "\"]");
+      if (el) el.textContent = bLabels[a];
+    });
     if (!blockMenuR1W9F6 || !blockHandleR1W9F6) return;
+    if (open && !activeBlockR1W9F6 && hoveredBlockR1W9F6) activeBlockR1W9F6 = hoveredBlockR1W9F6;
     const next = !!open && !!activeBlockR1W9F6;
     blockMenuR1W9F6.hidden = !next;
     blockHandleR1W9F6.setAttribute('aria-expanded', next ? 'true' : 'false');
@@ -1040,6 +1064,7 @@
   // must open beside the selected structural block instead of at the static
   // top of the Workbench document.
   function positionInsertLibraryPanelR1W9G(panel, rect, shellRect, editorRect, top) {
+    if (panel && panel.dataset.userDragged === "1") return;
     if (!panel || panel.hidden) return;
     const panelW = Math.min(620, Math.max(320, editorRect.width - 24));
     let panelLeft = rect.left - shellRect.left;
@@ -3054,7 +3079,8 @@
 
   editor.addEventListener('pointerdown', (event) => {
     const block = topLevelBlockFromNodeR1W9F6(event.target);
-    if (block && event.altKey) {
+    const insertActive = shell && shell.classList.contains("ewb-insert-mode-active");
+    if (block && (event.altKey || insertActive)) {
       hoveredBlockR1W9F6 = block;
       setActiveBlockR1W9F6(block);
     } else {
@@ -3279,4 +3305,82 @@
 
   window.parent.postMessage({ source: SOURCE_CHILD, type: 'ready' }, '*');
   reportWorkbenchHeightV094B();
+
+  // IRGEZTNE_BLOCKS_BUTTON_AND_FREE_DRAG
+  (function () {
+    const bTopBtn = document.querySelector('[data-action="blocks"]');
+    if (bTopBtn && !bTopBtn.dataset.boundBlocksTop) {
+      bTopBtn.dataset.boundBlocksTop = "1";
+      bTopBtn.addEventListener("click", function () {
+        const isOpen = blocksPanelR1W9F1 && !blocksPanelR1W9F1.hidden;
+        if (!isOpen && typeof renderInstalledComponentsR1W9F1 === "function") {
+          renderInstalledComponentsR1W9F1();
+        }
+        if (typeof setBlocksPanelOpenR1W9F1 === "function") {
+          setBlocksPanelOpenR1W9F1(!isOpen);
+        }
+      });
+    }
+
+    function enablePanelDrag(panelId) {
+      const panel = document.getElementById(panelId);
+      const head = panel ? panel.querySelector(".ewb-blocks-head") : null;
+      if (!panel || !head || panel.dataset.freeDragReady) return;
+      panel.dataset.freeDragReady = "1";
+      head.style.cursor = "grab";
+      let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+      head.addEventListener("pointerdown", function (ev) {
+        if (ev.target && ev.target.closest && ev.target.closest("button")) return;
+        dragging = true;
+        panel.dataset.userDragged = "1";
+        head.style.cursor = "grabbing";
+        const r = panel.getBoundingClientRect();
+        const pr = (panel.offsetParent || document.body).getBoundingClientRect();
+        ox = r.left - pr.left;
+        oy = r.top - pr.top;
+        sx = ev.clientX;
+        sy = ev.clientY;
+        panel.style.right = "auto";
+        panel.style.bottom = "auto";
+        panel.style.transform = "none";
+        panel.style.left = Math.round(ox) + "px";
+        panel.style.top = Math.round(oy) + "px";
+        try { head.setPointerCapture(ev.pointerId); } catch (_) {}
+        ev.preventDefault();
+      });
+      head.addEventListener("pointermove", function (ev) {
+        if (!dragging) return;
+        panel.style.left = Math.max(8, Math.round(ox + (ev.clientX - sx))) + "px";
+        panel.style.top = Math.max(8, Math.round(oy + (ev.clientY - sy))) + "px";
+      });
+      function endDrag(ev) {
+        if (!dragging) return;
+        dragging = false;
+        head.style.cursor = "grab";
+        try { head.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
+      head.addEventListener("pointerup", endDrag);
+      head.addEventListener("pointercancel", endDrag);
+    }
+
+
+    function syncInsertModeChrome() {
+      if (!shell) return;
+      const blocksOpen = blocksPanelR1W9F1 && !blocksPanelR1W9F1.hidden;
+      const widgetsOpen = widgetsPanelR1W9G && !widgetsPanelR1W9G.hidden;
+      const menuOpen = blockMenuR1W9F6 && !blockMenuR1W9F6.hidden;
+      shell.classList.toggle("ewb-insert-mode-active", Boolean(blocksOpen || widgetsOpen || menuOpen));
+    }
+    const obs = new MutationObserver(syncInsertModeChrome);
+    if (blocksPanelR1W9F1) obs.observe(blocksPanelR1W9F1, { attributes: true, attributeFilter: ["hidden"] });
+    if (widgetsPanelR1W9G) obs.observe(widgetsPanelR1W9G, { attributes: true, attributeFilter: ["hidden"] });
+    if (blockMenuR1W9F6) obs.observe(blockMenuR1W9F6, { attributes: true, attributeFilter: ["hidden"] });
+    window.addEventListener("keydown", function (e) { if (e.altKey && shell) shell.classList.add("ewb-insert-mode-active"); });
+    window.addEventListener("keyup", function (e) { if (!e.altKey) syncInsertModeChrome(); });
+    syncInsertModeChrome();
+
+    enablePanelDrag("ewbWidgetsPanel");
+    enablePanelDrag("ewbBlocksPanel");
+  })();
+
 })();
