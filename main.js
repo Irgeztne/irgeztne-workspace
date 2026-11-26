@@ -3356,11 +3356,13 @@ function registerIpcHandlers() {
     });
     if (!res || res.canceled || !res.filePaths || !res.filePaths.length) return { ok: false, canceled: true };
     const fp = res.filePaths.at(0);
-    const ext = path.extname(fp).toLowerCase();
-    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
-    const buf = fs.readFileSync(fp);
-    if (buf.length > 10 * 1024 * 1024) return { ok: false, error: 'TOO_LARGE' };
-    return { ok: true, dataUrl: 'data:' + mime + ';base64,' + buf.toString('base64') };
+    let img = nativeImage.createFromPath(fp);
+    if (img.isEmpty()) return { ok: false, error: 'INVALID_IMAGE' };
+    const sz = img.getSize();
+    const side = Math.min(sz.width || 160, sz.height || 160);
+    if (side > 0 && sz.width !== sz.height) { img = img.crop({ x: Math.floor((sz.width - side) / 2), y: Math.floor((sz.height - side) / 2), width: side, height: side }); }
+    const out = img.resize({ width: 160, height: 160, quality: 'better' }).toJPEG(82);
+    return { ok: true, dataUrl: 'data:image/jpeg;base64,' + out.toString('base64') };
   });
 
   ipcMain.handle('ns:webstudio:media:importImage', async (event, payload) => {

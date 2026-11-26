@@ -132,12 +132,24 @@ function createRemoteChatController({
     const options = {
       dataDir: path.join(rootDir, 'secure-local'),
       identity: state.identity,
-      keyringService: `${keyringServicePrefix}.remote-v1`,
+      keyringService: state.keyring_service || `${keyringServicePrefix}.remote-v1`,
       binaryPath
     };
-    service = serviceFactory ? await serviceFactory(options) : new (await loadClientClass())(options);
+    const ClientCls = serviceFactory ? null : await loadClientClass();
+    service = serviceFactory ? await serviceFactory(options) : new ClientCls(options);
     if (!service || typeof service.start !== 'function') throw typedError('CHAT_NATIVE_CLIENT_INVALID', 'Chat native service is invalid.');
-    await service.start();
+    try {
+      await service.start();
+    } catch (err) {
+      if (!serviceFactory && /OS keyring entry already exists/i.test(String(err && err.message || err))) {
+        try { await service.close(); } catch (_) {}
+        try { require('node:child_process').spawnSync('secret-tool', ['clear', 'service', options.keyringService], { stdio: 'ignore' }); } catch (_) {}
+        try { fs.rmSync(options.dataDir, { recursive: true, force: true }); } catch (_) {}
+        options.keyringService = options.keyringService + '.' + Date.now(); state.keyring_service = options.keyringService; saveState();
+        service = new ClientCls(options);
+        await service.start();
+      } else { throw err; }
+    }
     return service;
   }
 

@@ -689,19 +689,34 @@ function createWorkspaceMessengerController({
   }
 
   async function openService(slot, identity) {
+    const mapPath = path.join(rootDataDir, 'keyring-map.json');
+    let kmap = {};
+    try { kmap = JSON.parse(fs.readFileSync(mapPath, 'utf8')); } catch (_) {}
     const options = {
       dataDir: path.join(rootDataDir, slot),
       identity,
-      keyringService: keyringService(slot),
+      keyringService: kmap[slot] || keyringService(slot),
       binaryPath
     };
-    const service = serviceFactory
-      ? await serviceFactory(options)
-      : new (await loadClientClass())(options);
+    const ClientCls = serviceFactory ? null : await loadClientClass();
+    let service = serviceFactory ? await serviceFactory(options) : new ClientCls(options);
     if (!service || typeof service.start !== 'function') {
       throw new Error('Messenger service factory returned an invalid service');
     }
-    await service.start();
+    try {
+      await service.start();
+    } catch (err) {
+      if (!serviceFactory && /OS keyring entry already exists/i.test(String(err && err.message || err))) {
+        try { await service.close(); } catch (_) {}
+        try { require('node:child_process').spawnSync('secret-tool', ['clear', 'service', options.keyringService], { stdio: 'ignore' }); } catch (_) {}
+        try { fs.rmSync(options.dataDir, { recursive: true, force: true }); } catch (_) {}
+        options.keyringService = keyringService(slot) + '.' + Date.now();
+        kmap[slot] = options.keyringService;
+        try { fs.mkdirSync(rootDataDir, { recursive: true, mode: 0o700 }); fs.writeFileSync(mapPath, JSON.stringify(kmap, null, 2)); } catch (_) {}
+        service = new ClientCls(options);
+        await service.start();
+      } else { throw err; }
+    }
     return service;
   }
 

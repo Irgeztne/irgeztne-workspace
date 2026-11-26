@@ -1509,12 +1509,19 @@
   async function copyInviteCode() {
     const token = String(cachedInvite && cachedInvite.token || '');
     if (!token) return;
-    try {
-      await navigator.clipboard.writeText(token);
-      showCopyToast(true);
-    } catch (_) {
-      showCopyToast(false);
+    let copied = false;
+    try { await navigator.clipboard.writeText(token); copied = true; } catch (_) {}
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = token; ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+        document.body.appendChild(ta); ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      } catch (_) {}
     }
+    showCopyToast(copied);
   }
 
   function onClick(event) {
