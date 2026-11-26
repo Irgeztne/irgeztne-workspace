@@ -10229,8 +10229,8 @@
   function renderWebStudioAccountReleaseR1() {
     var account = window.IRGEZTNEConnected || null;
     var connected = Boolean(account && typeof account.isConnected === 'function' && account.isConnected());
-    var title = t('Account — in development (soon)', 'Аккаунт — в разработке (скоро)');
-    return '<button class="ir-site-studio-v5-account-release-r1" style="cursor:default;opacity:0.75;" type="button" aria-label="' + escapeHtml(title) + '" title="' + escapeHtml(title) + '">' +
+    var title = t('IRGEZTNE Account', 'IRGEZTNE Аккаунт');
+    return '<button class="ir-site-studio-v5-account-release-r1" data-account-menu-trigger="true" onclick="if(window.IRGEZTNEConnected){var m=document.getElementById(\'accountMenuV044\');if(m&&m.classList.contains(\'hidden\')){window.IRGEZTNEConnected.openMenuFrom(this);}else{window.IRGEZTNEConnected.closeMenu();}}" type="button" aria-label="' + escapeHtml(title) + '" title="' + escapeHtml(title) + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 12.25a4.25 4.25 0 1 0 0-8.5 4.25 4.25 0 0 0 0 8.5Zm0 2.1c-3.95 0-7.25 2.12-7.25 4.72 0 .64.52 1.18 1.18 1.18h12.14c.66 0 1.18-.54 1.18-1.18 0-2.6-3.3-4.72-7.25-4.72Z"></path></svg>' +
       '<span class="ir-site-studio-v5-account-dot" aria-hidden="true"></span>' +
       '</button>';

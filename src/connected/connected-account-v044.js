@@ -1847,6 +1847,7 @@
     menu = document.createElement('div');
     menu.id = 'accountMenuV044';
     menu.className = 'account-menu-v044 hidden';
+    menu.style.zIndex = '2147483000';
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', 'IRGEZTNE ID');
     document.body.appendChild(menu);
