@@ -934,14 +934,13 @@
       if (el) el.textContent = bLabels[a];
     });
     if (!blockMenuR1W9F6 || !blockHandleR1W9F6) return;
+    blockHandleR1W9F6.title = localText('Block actions', 'Действия блока');
     if (open && !activeBlockR1W9F6 && hoveredBlockR1W9F6) activeBlockR1W9F6 = hoveredBlockR1W9F6;
     const next = !!open && !!activeBlockR1W9F6;
     blockMenuR1W9F6.hidden = !next;
     blockHandleR1W9F6.setAttribute('aria-expanded', next ? 'true' : 'false');
     blockHandleR1W9F6.classList.toggle('is-open', next);
-    if (!next) {
-      setBlocksPanelOpenR1W9F1(false);
-    }
+
     reportWorkbenchHeightV094B();
     window.requestAnimationFrame(positionBlockChromeR1W9F6);
   }
@@ -2690,12 +2689,7 @@
     const inside = event.target && event.target.closest
       ? event.target.closest('#ewbToolbar, #ewbBlocksPanel, #ewbWidgetsPanel, #ewbBlockHandle, #ewbBlockMenu, #ewbEditor')
       : null;
-    const insideWidgetManagement = event.target && event.target.closest
-      ? event.target.closest('#ewbWidgetsPanel, [data-action="widgets-open-r1w9h"]')
-      : null;
-    if (!insideWidgetManagement && widgetsPanelR1W9G && !widgetsPanelR1W9G.hidden) {
-      setWidgetsPanelOpenR1W9G(false);
-    }
+
     if (!inside) {
       setBlockMenuOpenR1W9F6(false);
       textInteractionActiveR1W9F6B = false;
