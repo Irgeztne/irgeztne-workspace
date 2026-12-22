@@ -2151,10 +2151,10 @@
       window.setTimeout(scheduleAccountShellHeaderSync, 90);
     });
     window.addEventListener('focus', () => {
-      window.setTimeout(() => { void tryFinishDesktopConnectionOnReturn(); }, 300);
+      window.setTimeout(() => { return; }, 300);
     });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) window.setTimeout(() => { void tryFinishDesktopConnectionOnReturn(); }, 300);
+      if (!document.hidden) window.setTimeout(() => { return; }, 300);
     });
 
     window.IRGEZTNEConnected = Object.assign({}, window.IRGEZTNEConnected || {}, {

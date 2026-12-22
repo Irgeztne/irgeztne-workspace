@@ -3632,6 +3632,11 @@ async function handleWorkspaceAssetRequest(request) {
   }
 }
 
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-gpu-vsync');
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.whenReady().then(async () => {
   clearChatAttachmentOpenTempDir();
   clearWorkspaceFileOpenTempDir();

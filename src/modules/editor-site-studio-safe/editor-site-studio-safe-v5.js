@@ -879,7 +879,8 @@
         if (nativeMark.test(inner)) {
           inner = inner.replace(nativeMark, logoMarkup);
         } else {
-          inner = logoMarkup + '<span class="irgeztne-site-brand-copy-v098f">' + inner + '</span>';
+          var cleanCopy = String(site.name || '').trim() ? ('<strong>' + escapeHtml(String(site.name || '').trim()) + '</strong>' + (String(site.tagline || '').trim() ? '<small>' + escapeHtml(String(site.tagline || '').trim()) + '</small>' : '')) : inner;
+          inner = logoMarkup + '<span class="irgeztne-site-brand-copy-v098f">' + cleanCopy + '</span>';
         }
         return opening + inner + closing;
       }
@@ -965,18 +966,12 @@
       '</script>');
 
     var siteName = escapeHtml(String(site.name || '').trim());
+    var siteTagline = escapeHtml(String(site.tagline || '').trim());
     if (siteName) {
-      var brandTokens = {
-        'business-product': ['Meridian'],
-        'blog-news': ['Northline Journal', 'Northline'],
-        'studio-portfolio': ['Aster Works'],
-        'agency-studio': ['Vector Atelier']
-      };
-      (brandTokens[id] || []).forEach(function (token) {
+      ['Meridian Studio', 'Meridian', 'Northline <em>Journal</em>', 'Northline Journal', 'Northline', '<em>Journal</em>', 'Aster <em>Works</em>', 'Aster Works', 'Aster', 'Vector <em>Atelier</em>', 'Vector Atelier', 'Vector'].forEach(function (token) {
         html = html.split(token).join(siteName);
       });
     }
-
     var logoLetters = normalizeLooseLogoLettersV069E(site.logoLetters || '');
     html = applyOfficialFourBrandLogoV098F(html, id, site, logoLetters);
     html = html.replace(
@@ -4074,7 +4069,7 @@
     var current = page || home;
     var slug = String(current && current.slug || 'index');
     var isHome = slug === 'index' || String(current && current.type || '') === 'home';
-    var accent = escapeHtml(site.buttonColor || site.accentColor || site.siteColor || '#e7743f');
+    var accent = escapeHtml(site.accentColor || site.siteColor || '#e7743f'); var buttonAccent = escapeHtml(site.buttonColor || site.accentColor || site.siteColor || '#e7743f');
     var siteName = site.name || 'LaunchOS';
     var tagline = site.tagline || t('Product landing', 'Продуктовый лендинг');
     var logoLetters = normalizeLooseLogoLettersV069E(site.logoLetters || '').slice(0,3);
@@ -4180,7 +4175,7 @@
     /* IRGEZTNE_MEDIA_RENDER_PARITY_V098G
        Landing uses its own stylesheet, so it must explicitly include the same
        generated editor-media contract as the generic and documentation paths. */
-    var css = landingCssV072A(accent) + '.logo{background:' + logoBgV074A + '!important;color:' + logoTextV074A + '!important;border-radius:' + logoRadiusV074A + '!important;width:' + logoSizeV074A + 'px!important;height:' + logoSizeV074A + 'px!important;font-size:' + logoFontSizeV074A + 'px!important}' + siteGeneratedEditorContentCssV076C();
+    var navAccentV072 = escapeHtml(site.menuColor || site.accentColor || '#2f7be6');var bgCustomV072 = String(site.backgroundColor || '').trim();var txtCustomV072 = String(site.textColor || '').trim();var designOverrideV072 = '.btn:not(.secondary):not(.btn-secondary),.btn-primary,button.button,a.button,.button,.button--accent,.subscribe-btn,header .button,.btn.primary,.button-primary,a.btn-primary{background:' + buttonAccent + '!important;border-color:' + buttonAccent + '!important;color:#ffffff!important}' +'.site-nav a.is-active,.nav-link.is-active{background:' + navAccentV072 + '!important;border-color:' + navAccentV072 + '!important;color:#ffffff!important}' +(bgCustomV072 ? 'html,body,.page{background:' + escapeHtml(bgCustomV072) + '!important}' : '') +(txtCustomV072 && txtCustomV072 !== '#101827' ? 'body,.page,h1,h2,h3,p{color:' + escapeHtml(txtCustomV072) + '!important}' : '');var css = landingCssV072A(accent) + designOverrideV072 + '.logo{background:' + logoBgV074A + '!important;color:' + logoTextV074A + '!important;border-radius:' + logoRadiusV074A + '!important;width:' + logoSizeV074A + 'px!important;height:' + logoSizeV074A + 'px!important;font-size:' + logoFontSizeV074A + 'px!important}' + siteGeneratedEditorContentCssV076C();
     css +=
       '/* IRGEZTNE_LANDING_PAGES_BRIDGE_V087A */' +
       '.nav-parent{position:relative;display:inline-flex;align-items:center}' +
@@ -4328,7 +4323,28 @@
     );
 
     try {
-      return renderSiteHtmlV094C(state, page, options);
+      var rawHtmlV101 = renderSiteHtmlV094C(state, page, options);
+      var stV101 = (state && state.site) || {};
+      var btnCol = String(stV101.buttonColor || '').trim();
+      var menuCol = String(stV101.menuColor || '').trim();
+      var accCol = String(stV101.accentColor || '').trim();
+      var bgCol = String(stV101.backgroundColor || '').trim();
+      var txtCol = String(stV101.textColor || '').trim();
+      var bodyFnt = stV101.fontFamily ? fontStack(stV101.fontFamily) : '';
+      var headFnt = (stV101.headingFont || stV101.fontFamily) ? fontStack(stV101.headingFont || stV101.fontFamily) : '';
+      var uCss = '<style id="ir-unified-design-v101">';
+      if (accCol) uCss += ':root{--accent:' + escapeHtml(accCol) + '!important}';
+      if (btnCol) uCss += '.btn:not(.secondary):not(.btn-secondary),.btn-primary,button.button,a.button,.button,.button--accent,.subscribe-btn,header .button,button.button:not(.secondary):not(.button--ghost),a.button:not(.secondary):not(.button--ghost),.button:not(.secondary):not(.button--ghost),.cta,a.btn:not(.secondary),button[type="submit"],.header-cta,.subscribe-btn,.hero-actions a:first-child{background:' + escapeHtml(btnCol) + '!important;border-color:' + escapeHtml(btnCol) + '!important;color:#ffffff!important}';
+      if (menuCol) uCss += '.site-nav a.is-active,.nav a.is-active,.nav a.active,nav a.is-active,nav a[aria-current="page"]{background:' + escapeHtml(menuCol) + '!important;border-color:' + escapeHtml(menuCol) + '!important;color:#ffffff!important}';
+      if (bgCol) uCss += 'html,body,.page{background:' + escapeHtml(bgCol) + '!important}';
+      if (txtCol && txtCol !== '#101827') uCss += 'body,.page,p,li,h1,h2,h3,h4{color:' + escapeHtml(txtCol) + '!important}';
+      if (bodyFnt) uCss += 'body,.page,p,li,a,button,input,textarea{font-family:' + bodyFnt + '!important}';
+      if (headFnt) uCss += 'h1,h2,h3,h4,h5,h6,.brand strong{font-family:' + headFnt + '!important}';
+      uCss += '</style>';
+      if (typeof rawHtmlV101 === 'string' && rawHtmlV101.indexOf('</head>') !== -1) {
+        return rawHtmlV101.replace('</head>', uCss + '</head>');
+      }
+      return rawHtmlV101;
     } finally {
       generatedSiteLangOverrideV094C = previousLangV094C;
     }
