@@ -8281,7 +8281,7 @@
     var safeHtml = sanitizeHtml(page.bodyHtml || '<p><br></p>');
     return '<div class="ir-site-studio-v5-editor-card ir-site-studio-v5-editor-card--workbench-v084b" data-v5-page-editor-card="1" data-v084b-editor-card="1" data-v084b-page-id="' + escapeHtml(page.id) + '">' +
       '<div class="ir-site-studio-v5-editor-context"><strong>' + escapeHtml(t('Editing page:', 'Редактируется страница:')) + ' ' + escapeHtml(pageLabel(page)) + '</strong><span>/' + escapeHtml(page.slug || 'page') + ' · ' + escapeHtml(t('Editor Workbench is isolated from old Web Studio editor layers.', 'Editor Workbench изолирован от старых слоёв редактора Web Studio.')) + '</span></div>' +
-      '<label class="ir-site-studio-v5-label">' + escapeHtml(t('Template hero H1', 'Hero/H1 заголовок шаблона')) + '<input class="ir-site-studio-v5-input ir-site-studio-v5-page-title" data-v5-field="headline" value="' + escapeHtml(page.headline || '') + '"></label>' +
+      '<label hidden style="display:none" class="ir-site-studio-v5-label">' + escapeHtml(t('Template hero H1', 'Hero/H1 заголовок шаблона')) + '<input class="ir-site-studio-v5-input ir-site-studio-v5-page-title" data-v5-field="headline" value="' + escapeHtml(page.headline || '') + '"></label>' +
       '<input type="hidden" data-v5-content="1" data-v5-jodit-textarea="1" value="' + escapeHtml(safeHtml) + '">' +
       '<iframe class="ir-site-studio-v5-editor-workbench-frame-v084b" data-v084b-editor-frame="1" title="IRGEZTNE Editor Workbench" scrolling="no" style="background:' + (currentTheme() === 'light' ? '#f7fbff' : '#0b1421') + '" src="./src/modules/editor-workbench/editor-workbench.html?v=1.0.0-closure-20261007&amp;theme=' + (currentTheme() === 'light' ? 'light' : 'dark') + '"></iframe>' +
       '<p class="ir-site-studio-v5-note">' + escapeHtml(t('This editor is a separate cabin: one document, one toolbar, one save bridge.', 'Этот редактор — отдельная кабина: один документ, одна панель, один мост сохранения.')) + '</p>' +
@@ -8488,7 +8488,7 @@
     var meta = publishProviderMeta(selected);
     var payload = createPublicationPayloadV091B(state, page || activePage(state));
     var fileCount = Object.keys(payload.package || {}).length;
-    var providerCards = ['manual', 'netlify', 'cloudflare', 'own'].map(function (id) { return publishProviderCard(state, id); }).join('');
+    var providerCards = ['manual', 'own', 'netlify', 'cloudflare'].map(function (id) { return publishProviderCard(state, id); }).join('');
     var fields = publishFieldsForProvider(selected, config);
     var missingFields = publishMissingFields(config, meta);
     var ready = isPublishConfigured(selected, config, meta);
@@ -10229,8 +10229,8 @@
   function renderWebStudioAccountReleaseR1() {
     var account = window.IRGEZTNEConnected || null;
     var connected = Boolean(account && typeof account.isConnected === 'function' && account.isConnected());
-    var title = t('IRGEZTNE Account', 'IRGEZTNE Аккаунт');
-    return '<button class="ir-site-studio-v5-account-release-r1" data-account-menu-trigger="true" onclick="if(window.IRGEZTNEConnected){var m=document.getElementById(\'accountMenuV044\');if(m&&m.classList.contains(\'hidden\')){window.IRGEZTNEConnected.openMenuFrom(this);}else{window.IRGEZTNEConnected.closeMenu();}}" type="button" aria-label="' + escapeHtml(title) + '" title="' + escapeHtml(title) + '">' +
+    var title = t('Account — in development (soon)', 'Аккаунт — в разработке (скоро)');
+    return '<button class="ir-site-studio-v5-account-release-r1" style="cursor:default;opacity:0.75;" disabled type="button" aria-label="' + escapeHtml(title) + '" title="' + escapeHtml(title) + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 12.25a4.25 4.25 0 1 0 0-8.5 4.25 4.25 0 0 0 0 8.5Zm0 2.1c-3.95 0-7.25 2.12-7.25 4.72 0 .64.52 1.18 1.18 1.18h12.14c.66 0 1.18-.54 1.18-1.18 0-2.6-3.3-4.72-7.25-4.72Z"></path></svg>' +
       '<span class="ir-site-studio-v5-account-dot" aria-hidden="true"></span>' +
       '</button>';
@@ -10396,6 +10396,17 @@
   }
 
   function closeStudio() { destroySiteJodit(); if (overlay) overlay.classList.remove('is-open'); }
+
+  document.addEventListener('click', function (ev) {
+    var accBtn = ev.target && ev.target.closest ? ev.target.closest('[data-v5-action="open-studio-account"]') : null;
+    if (!accBtn) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    closeStudio();
+    if (window.IRGEZTNEConnected && typeof window.IRGEZTNEConnected.openAccountSurface === 'function') {
+      window.IRGEZTNEConnected.openAccountSurface();
+    }
+  }, true);
 
   function activeMenuGroup(state) {
     ensureMenuGroups(state);

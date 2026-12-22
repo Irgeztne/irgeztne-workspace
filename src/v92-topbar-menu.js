@@ -15,8 +15,8 @@
       title: 'IRGEZTNE Latest Version'
     },
     releases: {
-      url: 'https://irgeztne.com/releases',
-      title: 'IRGEZTNE Releases'
+      url: 'https://irgeztne.com/whats-new',
+      title: "IRGEZTNE What's New"
     },
     github: {
       url: 'https://github.com/Irgeztne/irgeztne-workspace',
@@ -37,11 +37,12 @@
       menuTitle: 'Меню IRGEZTNE',
       website: 'Официальный сайт',
       updates: 'Проверить новую версию',
-      releases: 'Релизы / история версий',
+      releases: 'Что нового',
       docs: 'Документация',
       github: 'GitHub репозиторий',
       report: 'Сообщить о проблеме',
       about: 'О IRGEZTNE',
+      quitApp: 'Закрыть приложение',
       upToDate: 'У вас установлена актуальная версия (1.0.0).',
       updateAvailable: 'Доступна новая версия: ',
       bookmarks: 'Закладки',
@@ -63,11 +64,12 @@
       menuTitle: 'IRGEZTNE menu',
       website: 'Official website',
       updates: 'Check for updates',
-      releases: 'Releases / version history',
+      releases: "What's new",
       docs: 'Documentation',
       github: 'GitHub repository',
       report: 'Report a problem',
       about: 'About IRGEZTNE',
+      quitApp: 'Exit',
       upToDate: 'You are using the latest version (1.0.0).',
       updateAvailable: 'New version available: ',
       bookmarks: 'Bookmarks',
@@ -110,13 +112,13 @@
   function showStatus(message) {
     var status = document.getElementById('topbarStatus');
     if (!status) return;
-    if (String(message || '').indexOf('https://irgeztne.com/about.html') !== -1) {
+    if (String(message || '').indexOf('https://irgeztne.com/about') !== -1) {
       status.innerHTML = escapeHtml(message).replace(
-        'https://irgeztne.com/about.html',
-        '<a href="https://irgeztne.com/about.html" style="color:#60a5fa;text-decoration:underline;font-weight:600;margin-left:4px;">://irgeztne.com</a>'
+        'https://irgeztne.com/about',
+        '<a href="https://irgeztne.com/about" style="color:#60a5fa;text-decoration:underline;font-weight:600;margin-left:4px;">://irgeztne.com</a>'
       );
       var a = status.querySelector('a');
-      if (a) a.onclick = function (e) { e.preventDefault(); openInternalTab({ url: 'https://irgeztne.com/about.html', title: 'IRGEZTNE Workspace' }); };
+      if (a) a.onclick = function (e) { e.preventDefault(); openInternalTab({ url: 'https://irgeztne.com/about', title: 'IRGEZTNE Workspace' }); };
     } else {
       status.textContent = message;
     }
@@ -313,7 +315,7 @@
 
   function checkLatestReleaseSilently() {
     try {
-      fetch('https://api.github.com/repos/Irgeztne/irgeztne-workspace/releases/latest', {
+      fetch('https://api.github.com/repos/Irgeztne/irgeztne-workspace/whats-new/latest', {
         headers: { 'Accept': 'application/vnd.github+json' }
       })
         .then(function (r) { return r.ok ? r.json() : null; })
@@ -357,6 +359,7 @@
     if (typeof renderUpdateIndicator === 'function') renderUpdateIndicator();
     setButtonText('[data-topbar-action="docs-status"]', t('docs'));
     setButtonText('[data-topbar-link="about"]', t('about'));
+    setButtonText('[data-topbar-action="app-quit"]', t('quitApp'));
     renderSavedSitesPanel();
 
     if (bookmark) {
@@ -393,6 +396,24 @@
       toggleMenu();
     });
 
+    var quitBtn = menu.querySelector('[data-topbar-action="app-quit"]');
+    if (quitBtn && !quitBtn.__irgeztneQuitBound) {
+      quitBtn.__irgeztneQuitBound = true;
+      var triggerQuit = function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (typeof event.stopImmediatePropagation === 'function') {
+          event.stopImmediatePropagation();
+        }
+        closeMenu();
+        if (window.nsAPI && typeof window.nsAPI.appQuit === 'function') {
+          window.nsAPI.appQuit();
+        }
+      };
+      quitBtn.addEventListener('pointerdown', triggerQuit, true);
+      quitBtn.addEventListener('click', triggerQuit, true);
+    }
+
     menu.addEventListener('click', function (event) {
       var linkButton = event.target.closest('[data-topbar-link]');
       var actionButton = event.target.closest('[data-topbar-action]');
@@ -420,7 +441,7 @@
         return;
       }
       if (action === 'docs-status') {
-        openInternalTab({ url: 'https://irgeztne.com/docs.html', title: 'IRGEZTNE Documentation' });
+        openInternalTab({ url: 'https://irgeztne.com/docs', title: 'IRGEZTNE Documentation' });
         return;
       }
     });

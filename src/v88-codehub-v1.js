@@ -197,8 +197,20 @@
 
   function getDistributionOptions() {
     return [
-      ['free', 'FREE'],
-      ['freemium', 'FREEMIUM']
+      ['free', 'FREE']
+    ];
+  }
+
+  function getTemplateCategoryOptions() {
+    return [
+      ['landing', t('Лендинг / Продукт', 'Landing / Product')],
+      ['business', t('Бизнес / Компания', 'Business / Company')],
+      ['shop', t('Магазин / Каталог', 'Shop / Catalog')],
+      ['blog', t('Блог / Медиа', 'Blog / Media')],
+      ['portfolio', t('Портфолио / Личный сайт', 'Portfolio / Personal')],
+      ['agency', t('Студия / Агентство', 'Agency / Studio')],
+      ['docs', t('Документация / Справка', 'Documentation / Help')],
+      ['service', t('Веб-сервис / Интерфейс', 'Web Service / UI')]
     ];
   }
 
@@ -744,6 +756,7 @@
       installId: String(record.installId || ''),
       packageId: String(record.packageId || ''),
       type: String(record.type || ''),
+      category: String(record.category || 'landing'),
       title: String(record.title || ''),
       version: String(record.version || ''),
       author: normalizeWorkshopInstalledAuthor(record.author),
@@ -1751,6 +1764,7 @@
           installId: String(pkg.id) + '@' + String(pkg.version),
           packageId: String(pkg.id),
           type: String(pkg.type),
+          category: String(pkg.category || 'landing'),
           title: String(pkg.title),
           version: String(pkg.version),
           author: normalizeWorkshopInstalledAuthor(pkg.author),
@@ -1810,6 +1824,7 @@
       package: {
         id: item.id,
         type: item.type,
+        category: item.category || 'landing',
         title: item.title,
         version: item.version,
         license: item.license,
@@ -2447,7 +2462,7 @@
       '<section class="panel-card ns-codehub-v1__panel ns-codehub-v1__catalog-panel">',
       '  <div class="ns-codehub-v1__panel-head"><h4>' + escapeHtml(t('Каталог', 'Catalog')) + '</h4><span>' + escapeHtml(t('Единый каталог пакетов Мастерской: шаблоны, темы, компоненты и виджеты сайта.', 'One Workshop catalog for templates, themes, components, and site widgets.')) + '</span></div>',
       renderWorkshopTypeFilter('catalog', counts, uiState.catalogFilterType),
-      '  <div class="ns-codehub-v1__empty ns-codehub-v1__empty--release-filter"><strong>' + escapeHtml(t('Публичный каталог пока не подключён.', 'The public catalog is not connected yet.')) + '</strong><span>' + escapeHtml(t('Фильтр «' + selectedLabel + '» готов для реальных опубликованных пакетов. Демо и вымышленные позиции не показываются.', 'The “' + selectedLabel + '” filter is ready for real published packages. Demo and invented entries are not shown.')) + '</span></div>',
+      '  <div class="ns-codehub-v1__empty ns-codehub-v1__empty--release-filter"><strong>' + escapeHtml(t('Каталог пакетов пока пуст.', 'The public catalog is not connected yet.')) + '</strong><span>' + escapeHtml(t('Фильтр «' + selectedLabel + '» готов для реальных опубликованных пакетов. Демо и вымышленные позиции не показываются.', 'The “' + selectedLabel + '” filter is ready for real published packages. Demo and invented entries are not shown.')) + '</span></div>',
       '</section>'
     ].join('');
   }
@@ -2735,10 +2750,13 @@
       '  <div class="ns-codehub-v1__field-grid two-up">',
       renderField(t('Название пакета', 'Package title'), '<input class="ns-codehub-v1__input" type="text" data-codehub-field="title" data-codehub-id="' + escapeHtml(item.id) + '" value="' + escapeHtml(normalizePackageTitle(item.title)) + '">'),
       renderField(t('Тип', 'Type'), '<select class="ns-codehub-v1__select" data-codehub-field="type" data-codehub-id="' + escapeHtml(item.id) + '">' + renderSelectOptions(getTypeOptions(), item.type) + '</select>'),
+      (String(item.type || 'template') === 'template'
+        ? renderField(t('Категория шаблона', 'Template category'), '<select class="ns-codehub-v1__select" data-codehub-field="category" data-codehub-id="' + escapeHtml(item.id) + '">' + renderSelectOptions(getTemplateCategoryOptions(), item.category || 'landing') + '</select>')
+        : ''),
       renderField(t('Автор', 'Author'), '<input class="ns-codehub-v1__input" type="text" data-codehub-field="author.name" data-codehub-id="' + escapeHtml(item.id) + '" value="' + escapeHtml(item.author && item.author.name) + '" placeholder="' + escapeHtml(t('Введите имя автора', 'Enter author name')) + '">'),
       renderField(t('Версия', 'Version'), '<input class="ns-codehub-v1__input" type="text" data-codehub-field="version" data-codehub-id="' + escapeHtml(item.id) + '" value="' + escapeHtml(item.version) + '">'),
       renderField(t('Лицензия пакета', 'Package license'), renderLicenseControl(item)),
-      renderField(t('Распространение', 'Distribution'), '<select class="ns-codehub-v1__select" data-codehub-field="distribution" data-codehub-id="' + escapeHtml(item.id) + '">' + renderSelectOptions(getDistributionOptions(), item.distribution || 'free') + '<option value="pro" disabled>PRO — ' + escapeHtml(t('после запуска публичной Мастерской', 'after Marketplace launch')) + '</option></select>'),
+      renderField(t('Распространение', 'Distribution'), '<select class="ns-codehub-v1__select" data-codehub-field="distribution" data-codehub-id="' + escapeHtml(item.id) + '">' + renderSelectOptions(getDistributionOptions(), item.distribution || 'free') + '<option value="freemium" disabled>FREEMIUM — ' + escapeHtml(t('монетизация после запуска биллинга', 'monetization after billing launch')) + '</option><option value="pro" disabled>PRO — ' + escapeHtml(t('монетизация после запуска биллинга', 'monetization after billing launch')) + '</option></select>'),
       '  </div>',
       renderField(t('Краткое описание', 'Short description'), '<textarea class="ns-codehub-v1__textarea" rows="3" data-codehub-field="description.short" data-codehub-id="' + escapeHtml(item.id) + '">' + escapeHtml(item.description && item.description.short) + '</textarea>'),
       renderField(t('Полное описание', 'Full description'), '<textarea class="ns-codehub-v1__textarea" rows="6" data-codehub-field="description.full" data-codehub-id="' + escapeHtml(item.id) + '">' + escapeHtml(item.description && item.description.full) + '</textarea>'),
@@ -3187,7 +3205,8 @@
       '    <div class="ns-codehub-v1__rule-card"><strong>' + escapeHtml(t('Обязательные поля', 'Required fields')) + '</strong><span>' + escapeHtml(t('Название, версия, автор, краткое описание, превью обложки и хотя бы один файл.', 'Title, version, author, short description, preview cover, and at least one file.')) + '</span></div>',
       '    <div class="ns-codehub-v1__rule-card"><strong>' + escapeHtml(t('Проверка пакета', 'Package validation')) + '</strong><span>' + escapeHtml(t('Перед статусом «Готово к публикации» повторно проверяются реальные локальные файлы и их целостность, затем поля, лицензия, версия, пути и запрещённые файлы.', 'Before Ready to publish, real local files and their integrity are rechecked, followed by fields, license, version, paths, and prohibited files.')) + '</span></div>',
       '    <div class="ns-codehub-v1__rule-card"><strong>' + escapeHtml(t('Локальный поток статусов', 'Local status flow')) + '</strong><span>' + escapeHtml(t('Черновик → Проверено → Готово к публикации. Сетевые статусы Отправлено → На рассмотрении → Опубликовано / Отклонено подключаются вместе с публичной Мастерской.', 'Draft → Validated → Ready to publish. Network states Submitted → In review → Published / Rejected are connected with the public Workshop.')) + '</span></div>',
-      '    <div class="ns-codehub-v1__rule-card"><strong>' + escapeHtml(t('Распространение', 'Distribution')) + '</strong><span>' + escapeHtml(t('FREE — полностью бесплатно. FREEMIUM — бесплатная базовая версия с возможными Pro-функциями автора. PRO заложен в модель, но до запуска публичной Мастерской выключен.', 'FREE is fully free. FREEMIUM is a free base version with optional creator Pro features. PRO is reserved in the model but disabled until Marketplace.')) + '</span></div>',
+      '    <div class="ns-codehub-v1__rule-card"><strong>' + escapeHtml(t('Чистый стек (HTML / CSS / JS)', 'Clean stack (HTML / CSS / JS)')) + '</strong><span>' + escapeHtml(t('Пакеты создаются на чистом HTML, CSS и нативном JS без тяжёлых фреймворков и сборщиков.', 'Packages are built with pure HTML, CSS, and vanilla JS without heavy frameworks or bundlers.')) + '</span></div>',
+      '    <div class="ns-codehub-v1__rule-card"><strong>' + escapeHtml(t('Распространение', 'Distribution')) + '</strong><span>' + escapeHtml(t('FREE — бесплатно (доступно сейчас для публикации в каталог с аккаунтом). Модели монетизации для авторов (FREEMIUM и PRO) уже заложены в архитектуру пакета и откроются после запуска платёжной системы.', 'FREE is free (available now to publish to the catalog with an account). Creator monetization models (FREEMIUM and PRO) are built into the package architecture and will unlock after billing launch.')) + '</span></div>',
       '    <div class="ns-codehub-v1__rule-card"><strong>irgeztne-package.json</strong><span>' + escapeHtml(t('Manifest формируется автоматически из реального содержимого пакета; отдельная ручная проверка второго metadata-файла не требуется.', 'The manifest is generated automatically from the real package contents; a second manually checked metadata file is not required.')) + '</span></div>',
       '  </div>',
       '</section>'

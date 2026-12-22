@@ -2898,11 +2898,7 @@ function createAppMenu(win) {
         { role: 'reload' },
         { role: 'forceReload' },
         { type: 'separator' },
-        { role: 'resetZoom', accelerator: 'CmdOrCtrl+0' },
-        { role: 'zoomIn', accelerator: 'CmdOrCtrl+=' },
-        { role: 'zoomIn', accelerator: 'CmdOrCtrl+Plus', visible: false },
-        { role: 'zoomOut', accelerator: 'CmdOrCtrl+-' },
-        { type: 'separator' },
+
         { role: 'togglefullscreen' },
         ...(!app.isPackaged ? [{ role: 'toggleDevTools' }] : [])
       ]
@@ -2942,6 +2938,21 @@ function createAppMenu(win) {
   });
 }
 
+
+function openMailtoExternalSafe(rawUrl) {
+  const raw = String(rawUrl || '').trim();
+  if (!raw.toLowerCase().startsWith('mailto:') || raw.length > 2048) return;
+  shell.openExternal(raw).catch((err) => {
+    console.warn('[main] shell.openExternal(mailto) failed, trying xdg-open:', err && err.message ? err.message : err);
+    if (process.platform === 'linux') {
+      try {
+        const child = spawn('xdg-open', [raw], { detached: true, stdio: 'ignore' });
+        child.unref();
+      } catch (_) {}
+    }
+  });
+}
+
 function configureWindowSecurity(win) {
   win.webContents.setWindowOpenHandler(({ url }) => {
     try {
@@ -2971,7 +2982,7 @@ function configureWindowSecurity(win) {
           }
         };
       }
-      if (parsed.protocol === 'https:') {
+      if (parsed.protocol === 'https:' || parsed.protocol === 'mailto:') {
         shell.openExternal(url).catch(() => {});
       }
     } catch {
@@ -3007,11 +3018,27 @@ function configureWindowSecurity(win) {
   }
 }
 
-function createWindow() {
+function computeInitialWindowMetrics() {
   const primaryDisplay = screen.getPrimaryDisplay();
   const { width: workW, height: workH } = primaryDisplay.workAreaSize;
-  const initialWidth = Math.min(1400, Math.max(960, Math.round(workW * 0.9)));
-  const initialHeight = Math.min(900, Math.max(640, Math.round(workH * 0.9)));
+  const isCompactViewport = workW < 1460 || workH < 920;
+  const ratio = isCompactViewport ? 0.95 : 0.9;
+  const initialWidth = Math.min(1400, Math.max(860, Math.round(workW * ratio)));
+  const initialHeight = Math.min(900, Math.max(580, Math.round(workH * ratio)));
+  let rawScale = Math.min(initialWidth / 1380, initialHeight / 880);
+  const dpiScale = Number(primaryDisplay.scaleFactor || 1);
+  if (process.platform !== 'linux' && dpiScale > 1.05) {
+    rawScale = rawScale / Math.min(1.35, 1 + (dpiScale - 1) * 0.65);
+  }
+  const minZoom = process.platform === 'linux' ? 0.78 : 0.68;
+  const defaultZoom = rawScale >= 0.98
+    ? 1.0
+    : Math.max(minZoom, Math.min(1.0, Number(rawScale.toFixed(2))));
+  return { initialWidth, initialHeight, defaultZoom };
+}
+
+function createWindow() {
+  const { initialWidth, initialHeight, defaultZoom } = computeInitialWindowMetrics();
 
   const isMac = process.platform === 'darwin';
   const isWin = process.platform === 'win32';
@@ -3045,12 +3072,21 @@ function createWindow() {
       webSecurity: true,
       webviewTag: true,
       allowRunningInsecureContent: false,
-      experimentalFeatures: false
+      experimentalFeatures: false,
+      backgroundThrottling: false
     }
   });
 
   createAppMenu(win);
   configureWindowSecurity(win);
+
+  win.on('close', (event) => {
+    if (!irgeztneIsQuitting && typeof irgeztneAppTray !== "undefined" && irgeztneAppTray) {
+      event.preventDefault();
+      win.hide();
+      if (typeof buildIRGEZTNETrayMenu === 'function') buildIRGEZTNETrayMenu();
+    }
+  });
 
   win.loadFile(INDEX_FILE);
 
@@ -3067,14 +3103,19 @@ function createWindow() {
       win.webContents.setZoomFactor(next);
       event.preventDefault();
     } else if (input.key === '0') {
-      win.webContents.setZoomFactor(1.0);
+      win.webContents.setZoomFactor(defaultZoom);
       event.preventDefault();
     }
   });
 
+  win.webContents.on('dom-ready', () => {
+    win.webContents.setZoomFactor(defaultZoom);
+  });
+
   win.webContents.once('did-finish-load', () => {
+    win.webContents.setZoomFactor(defaultZoom);
     win.webContents.setVisualZoomLevelLimits(1, 3).catch(() => {});
-    console.log('IRGEZTNE Workspace: page loaded');
+    console.log('IRGEZTNE Workspace: page loaded (zoom=' + defaultZoom + ')');
   });
 
   return win;
@@ -3441,7 +3482,7 @@ function registerIpcHandlers() {
       return { ok: false, error: 'invalid-url' };
     }
 
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:' && parsed.protocol !== 'mailto:') {
       return { ok: false, error: 'unsupported-protocol' };
     }
 
@@ -3606,6 +3647,24 @@ app.whenReady().then(async () => {
 
   protocol.handle('irgeztne-asset', handleWorkspaceAssetRequest);
 
+  const installMailtoHandler = (targetProtocol) => {
+    try {
+      if (!targetProtocol || typeof targetProtocol.handle !== 'function') return;
+      if (targetProtocol.isProtocolHandled && targetProtocol.isProtocolHandled('mailto')) return;
+      targetProtocol.handle('mailto', (request) => {
+        const raw = String((request && request.url) || '').trim();
+        if (raw.toLowerCase().startsWith('mailto:') && raw.length <= 2048) {
+          openMailtoExternalSafe(raw);
+        }
+        return new Response('', { status: 204 });
+      });
+    } catch (_) {}
+  };
+  installMailtoHandler(protocol);
+  app.on('session-created', (ses) => {
+    if (ses && ses.protocol) installMailtoHandler(ses.protocol);
+  });
+
   try {
     await startIRGEZTNEDataPlatformV02();
   } catch (error) {
@@ -3619,12 +3678,69 @@ app.whenReady().then(async () => {
     try {
       const type = typeof contents.getType === 'function' ? contents.getType() : '';
       if (type === 'webview' && typeof contents.setWindowOpenHandler === 'function') {
+        if (typeof contents.on === 'function') {
+          const handleWebviewMailto = (navEvent, navUrl) => {
+            try {
+              const raw = String(navUrl || '').trim();
+              if (raw.toLowerCase().startsWith('mailto:') && raw.length <= 2048) {
+                if (navEvent && typeof navEvent.preventDefault === 'function') {
+                  navEvent.preventDefault();
+                }
+                openMailtoExternalSafe(raw);
+              }
+            } catch (_) {}
+          };
+          contents.on('will-navigate', handleWebviewMailto);
+          contents.on('will-frame-navigate', (details) => {
+            handleWebviewMailto(details, details && details.url);
+          });
+          contents.on('did-start-navigation', (details) => {
+            handleWebviewMailto(null, details && details.url);
+          });
+          contents.on('console-message', (_e, _level, message) => {
+            const msg = String(message || '').trim();
+            if (msg.startsWith('__IRGEZTNE_MAILTO__:')) {
+              const raw = msg.slice('__IRGEZTNE_MAILTO__:'.length).trim();
+              if (raw.toLowerCase().startsWith('mailto:') && raw.length <= 2048) {
+                openMailtoExternalSafe(raw);
+              }
+            }
+          });
+          contents.on('dom-ready', () => {
+            contents.executeJavaScript(`
+              (function(){
+                if (window.__irgMailtoHooked) return;
+                window.__irgMailtoHooked = true;
+                document.addEventListener('click', function(e) {
+                  var a = e.target && e.target.closest ? e.target.closest('a[href^="mailto:"]') : null;
+                  if (a) {
+                    e.preventDefault();
+                    console.log('__IRGEZTNE_MAILTO__:' + a.getAttribute('href'));
+                  }
+                }, true);
+                document.addEventListener('submit', function(e) {
+                  var form = e.target && e.target.closest ? e.target.closest('[data-contact-form]') : null;
+                  if (!form) return;
+                  e.preventDefault();
+                  e.stopImmediatePropagation();
+                  var val = function(n){ var el = form.querySelector('[name="' + n + '"]'); return el ? String(el.value || '').trim() : ''; };
+                  var type = val('type');
+                  var to = (type === 'support' || type === 'bug') ? 'support@irgeztne.com' : 'contact@irgeztne.com';
+                  var subject = val('subject') || 'IRGEZTNE message';
+                  var body = ['Type: ' + type, 'Name: ' + val('name'), 'Email: ' + val('email'), '', val('message')].join('\n');
+                  console.log('__IRGEZTNE_MAILTO__:mailto:' + to + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body));
+                }, true);
+              })();
+            `).catch(() => {});
+          });
+        }
+
         contents.setWindowOpenHandler(({ url }) => {
           try {
             const target = String(url || '').trim();
             const parsed = new URL(target);
 
-            if (parsed.protocol === 'mailto:') { shell.openExternal(parsed.href).catch(() => {}); return { action: 'deny' }; }
+            if (parsed.protocol === 'mailto:') { openMailtoExternalSafe(parsed.href); return { action: 'deny' }; }
             if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
               setTimeout(() => {
                 try {
@@ -3777,7 +3893,8 @@ function buildIRGEZTNETrayMenu() {
   const minimizeMainWin = () => {
     const wins = BrowserWindow.getAllWindows().filter((w) => w && !w.isDestroyed());
     if (wins.length > 0) {
-      wins[0].minimize();
+      wins[0].hide();
+      buildIRGEZTNETrayMenu();
     }
   };
 
@@ -3787,13 +3904,14 @@ function buildIRGEZTNETrayMenu() {
       click: showMainWin
     },
     {
-      label: isEn ? "Minimize Window" : "Свернуть в панель",
+      label: isEn ? "Minimize to Tray" : "Свернуть в панель",
       click: minimizeMainWin
     },
     { type: "separator" },
     {
       label: isEn ? "Quit IRGEZTNE Workspace" : "Закрыть приложение",
       click: () => {
+        irgeztneIsQuitting = true;
         app.quit();
       }
     }
@@ -3865,7 +3983,10 @@ registerIpcHandlers();
   });
 });
 
+let irgeztneIsQuitting = false;
+
 app.on('before-quit', () => {
+  irgeztneIsQuitting = true;
   irgeztneWeatherWindowController.close();
   clearChatAttachmentOpenTempDir();
   clearWorkspaceFileOpenTempDir();
@@ -3888,6 +4009,10 @@ app.on('window-all-closed', () => {
 
 
 // IRGEZTNE_CUSTOM_TITLEBAR_IPC
+ipcMain.on('irgeztne-app:quit', () => {
+  app.quit();
+});
+
 ipcMain.on('irgeztne-window:minimize', (event) => {
   const w = BrowserWindow.fromWebContents(event.sender);
   if (w) w.minimize();

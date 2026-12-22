@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('nsAPI', {
   // IRGEZTNE_WINDOW_CONTROLS_V04P16
   windowGetState: () => ipcRenderer.invoke('ns:window:getState'),
   windowToggleMaximize: () => ipcRenderer.invoke('ns:window:toggleMaximize'),
+  appQuit: () => ipcRenderer.send('irgeztne-app:quit'),
   // Dedicated Weather window capability. Main validates the payload and owns
   // BrowserWindow creation; no generic window or filesystem access is exposed.
   weatherOpenFull: (payload) => ipcRenderer.invoke('irgeztne:weather:openFull', payload),

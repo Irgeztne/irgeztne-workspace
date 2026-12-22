@@ -166,6 +166,7 @@
     return {
       id: normalizeString(item && item.id, '') || uid('pkg'),
       type: type,
+      category: normalizeString(item && item.category, 'landing').toLowerCase() || 'landing',
       title: normalizeString(item && item.title, 'Пакет без названия') || 'Пакет без названия',
       author: normalizeAuthor(item && item.author),
       version: normalizeString(item && item.version, '0.1.0') || '0.1.0',

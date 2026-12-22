@@ -1709,10 +1709,30 @@
         event.preventDefault();
       }
 
+      const targetUrl = String((event && (event.url || event.targetUrl)) || "").trim();
+      if (targetUrl.toLowerCase().startsWith("mailto:")) {
+        if (window.nsAPI && typeof window.nsAPI.openExternalUrl === "function") {
+          window.nsAPI.openExternalUrl(targetUrl).catch(() => {});
+        }
+        return;
+      }
+
       openPopupUrlInTab(
-        event && (event.url || event.targetUrl),
+        targetUrl,
         event && (event.frameName || event.name || "New Tab")
       );
+    });
+
+    webview.addEventListener("will-navigate", (event) => {
+      const targetUrl = String((event && event.url) || "").trim();
+      if (targetUrl.toLowerCase().startsWith("mailto:")) {
+        if (event && typeof event.preventDefault === "function") {
+          event.preventDefault();
+        }
+        if (window.nsAPI && typeof window.nsAPI.openExternalUrl === "function") {
+          window.nsAPI.openExternalUrl(targetUrl).catch(() => {});
+        }
+      }
     });
 
     webview.addEventListener("did-create-window", (event) => {
@@ -1756,7 +1776,14 @@
       updateTabMetaUrl(tab.id, safeGetWebviewUrl(webview));
     });
 
-    webview.addEventListener("did-fail-load", () => {
+    webview.addEventListener("did-fail-load", (event) => {
+      const failedUrl = String((event && event.validatedURL) || "").trim();
+      if (failedUrl.toLowerCase().startsWith("mailto:")) {
+        if (window.nsAPI && typeof window.nsAPI.openExternalUrl === "function") {
+          window.nsAPI.openExternalUrl(failedUrl).catch(() => {});
+        }
+        return;
+      }
       setFallbackVisible(true);
       updateFallbackUrl(tab.id);
     });

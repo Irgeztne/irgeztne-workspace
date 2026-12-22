@@ -2199,3 +2199,17 @@
     void boot();
   }
 })();
+(function(){
+  function lockMainAcc(){
+    var btn=document.getElementById('accountToggle');
+    if(!btn)return;
+    var isEn=document.documentElement.lang==='en';
+    var msg=isEn?'Account — in development (soon)':'Аккаунт — в разработке (скоро)';
+    btn.classList.remove('is-connected');
+    btn.setAttribute('disabled','');
+    btn.setAttribute('title',msg);
+    btn.setAttribute('aria-label',msg);
+  }
+  lockMainAcc();
+  setInterval(lockMainAcc, 800);
+})();

@@ -1,6 +1,6 @@
 {
   "name": "irgeztne-workspace",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "IRGEZTNE Workspace is a local-first desktop workspace with Web Studio, publishing, notes, projects, files, and workspace tools.",
   "main": "main.js",
   "author": {
