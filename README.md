@@ -14,7 +14,7 @@ Version **1.0.1** is available for Linux (`.deb`, `.AppImage`), Windows (`.exe`)
 ## Documentation & Security
 
 - **Docs:** `docs/release/00-READ-ME-FIRST.md` and [irgeztne.com/docs.html](https://irgeztne.com/docs.html).
-- **Security:** Do not commit account secrets or private backups.
+- **Security:** Provider tokens and credentials are encrypted locally via OS keychain storage and are never included in repository files or backups.
 
 ## License & Contact
 
