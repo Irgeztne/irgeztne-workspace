@@ -4946,7 +4946,7 @@
           docsTocLinksV085A +
           '<div class="docs-version-v085a">' +
             '<span>' + escapeHtml(t('Version', 'Версия')) + '</span>' +
-            '<strong>0.1.0</strong>' +
+            '<strong>1.0.0</strong>' +
             '<small>' +
               escapeHtml(t(
                 'Documentation starter',
@@ -5031,10 +5031,10 @@
         required: ['token', 'siteId']
       },
       github: {
-        id: 'github', icon: 'GH', name: 'GitHub Pages', nameRu: 'GitHub Pages', short: 'After 1.0', shortRu: 'После 1.0',
-        note: 'Repository publishing is not connected in 1.0. Use local ZIP export or a real connected provider for now.',
-        noteRu: 'Публикация в репозиторий не подключена в 1.0. Пока используйте локальный ZIP или реально подключённый провайдер.',
-        required: []
+        id: 'github', icon: 'GH', name: 'GitHub Pages', nameRu: 'GitHub Pages', short: 'Pages deploy', shortRu: 'Публикация Pages',
+        note: 'Token, Owner and Repository for GitHub Pages incremental publishing.',
+        noteRu: 'Token, Owner и Repository для инкрементальной публикации в GitHub Pages.',
+        required: ['token', 'owner', 'repository']
       },
       vercel: {
         id: 'vercel', icon: 'VC', name: 'Vercel', nameRu: 'Vercel', short: 'Project deploy', shortRu: 'Публикация проекта',
@@ -5089,7 +5089,7 @@
   }
 
   function publishProviderOrder() {
-    return ['netlify', 'cloudflare', 'ftp', 'ftps', 'sftp', 'manual', 'github', 'gitlab', 'ipfs'];
+    return ['netlify', 'cloudflare', 'github', 'ftp', 'ftps', 'sftp', 'manual', 'gitlab', 'ipfs'];
   }
 
   function defaultPublishProviderConfig(id) {
@@ -5183,7 +5183,7 @@
       var preferred = preferredConfiguredProvider(normalized);
       if (preferred) normalized.selectedProvider = preferred;
     }
-    if (['manual', 'netlify', 'cloudflare', 'sftp', 'ftps'].indexOf(normalized.selectedProvider) === -1) normalized.selectedProvider = 'manual';
+    if (['manual', 'netlify', 'cloudflare', 'github', 'sftp', 'ftps'].indexOf(normalized.selectedProvider) === -1) normalized.selectedProvider = 'manual';
     normalized.includeSecretsInBackup = false;
     return normalized;
   }
@@ -5407,11 +5407,11 @@
   }
 
   function isDeferredPublishProvider(providerId) {
-    return providerId === 'github' || providerId === 'gitlab' || providerId === 'vercel';
+    return providerId === 'gitlab' || providerId === 'vercel';
   }
 
   function isRemotePublishProvider(providerId) {
-    return providerId === 'netlify' || providerId === 'cloudflare' || providerId === 'ftp' || providerId === 'ftps' || providerId === 'sftp';
+    return providerId === 'netlify' || providerId === 'cloudflare' || providerId === 'github' || providerId === 'ftp' || providerId === 'ftps' || providerId === 'sftp';
   }
 
   function isPublishConfigured(providerId, config, meta) {
@@ -5508,7 +5508,10 @@
     if (providerId === 'netlify') {
       return publishFieldInput(providerId, config, 'websiteUrl', 'url') + publishFieldInput(providerId, config, 'siteId') + publishFieldInput(providerId, config, 'token');
     }
-    if (providerId === 'github' || providerId === 'gitlab') {
+    if (providerId === 'github') {
+      return publishFieldInput(providerId, config, 'token') + publishFieldInput(providerId, config, 'owner') + publishFieldInput(providerId, config, 'repository') + publishFieldInput(providerId, config, 'branch') + publishFieldInput(providerId, config, 'websiteUrl', 'url');
+    }
+    if (providerId === 'gitlab') {
       return '';
     }
     if (providerId === 'vercel') {
@@ -5541,7 +5544,7 @@
     if (ownHosting) providerId = settings.selectedProvider === 'ftps' ? 'ftps' : 'sftp';
     var config = settings.providers[providerId] || defaultPublishProviderConfig(providerId);
     var meta = publishProviderMeta(providerId);
-    if (ownHosting) meta = Object.assign({}, meta, { icon: 'SSH', name: 'Own Hosting', nameRu: 'Own Hosting', short: 'SFTP / FTPS', shortRu: 'SFTP / FTPS' });
+    if (ownHosting) meta = Object.assign({}, meta, { icon: 'SSH', name: 'Hosting', nameRu: 'Хостинг', short: 'SFTP / FTPS', shortRu: 'SFTP / FTPS' });
     var active = settings.selectedProvider === providerId ? ' is-active' : '';
     var missing = publishMissingFields(config, meta).length;
     var ready = isPublishConfigured(providerId, config, meta);
@@ -6224,7 +6227,7 @@
       updatePublishStatus(providerId, 'info: ' + t('IPFS-ready export is local only in 1.0; no CID or pinning request is sent.', 'IPFS-ready экспорт в 1.0 только локальный; запрос CID или pinning не отправляется.'), { lastTestedAt: new Date().toISOString(), enabled: true });
       return;
     }
-    if (providerId === 'netlify' || providerId === 'cloudflare' || providerId === 'ftp' || providerId === 'ftps' || providerId === 'sftp') {
+    if (providerId === 'netlify' || providerId === 'cloudflare' || providerId === 'github' || providerId === 'ftp' || providerId === 'ftps' || providerId === 'sftp') {
       updatePublishStatus(providerId, 'info: ' + t('Server saved. Press Test connection once to verify it.', 'Сервер сохранён. Один раз нажмите «Проверить подключение», чтобы подтвердить связь.'), { lastTestedAt: new Date().toISOString(), enabled: false });
       return;
     }
@@ -6280,6 +6283,56 @@
         endpoint: adminUrl || config.endpoint || ''
       }
     };
+  }
+
+  
+  async function testGithubPagesConnection(config) {
+    var token = String(readPublishSecretValue('github', config, 'token') || '').trim();
+    var owner = String(config && config.owner || '').trim();
+    var repository = String(config && config.repository || '').trim();
+    var branch = String(config && config.branch || 'main').trim() || 'main';
+    if (!token || !owner || !repository) return { ok: false, status: 'warn: ' + t('Fill required fields: Token, Owner, Repository.', 'Заполните обязательные поля: Token, Owner, Repository.') };
+    if (looksLikeMaskedSecret(token)) return { ok: false, status: 'warn: ' + t('Paste the full GitHub token, not the masked preview.', 'Вставьте полный токен GitHub, а не скрытый предпросмотр.') };
+    var api = window.nsAPI || null;
+    if (!api || typeof api.testGithubPages !== 'function') return { ok: false, status: 'warn: ' + t('GitHub Pages API is unavailable.', 'GitHub Pages API недоступен.') };
+    var res;
+    try { res = await api.testGithubPages({ token: token, owner: owner, repository: repository, branch: branch, websiteUrl: config.websiteUrl }); }
+    catch (err) { return { ok: false, status: 'warn: ' + t('GitHub connection failed: ', 'Ошибка подключения GitHub: ') + (err && err.message ? err.message : String(err)) }; }
+    if (!res || res.ok !== true) return { ok: false, status: 'warn: ' + (res && res.message ? res.message : t('GitHub connection failed.', 'Ошибка подключения GitHub.')) };
+    return {
+      ok: true,
+      status: 'ok: ' + t('GitHub Pages connected: ', 'GitHub Pages подключён: ') + (res.owner || owner) + '/' + (res.repository || repository),
+      patch: { owner: res.owner || owner, repository: res.repository || repository, branch: res.branch || branch, websiteUrl: res.websiteUrl || config.websiteUrl || '' }
+    };
+  }
+
+  function githubConnectionLooksVerified(config) {
+    if (!config) return false;
+    if (config.enabled === true) return true;
+    var status = String(config.lastStatus || '').toLowerCase();
+    return status.indexOf('ok:') === 0 && (status.indexOf('github pages connected') !== -1 || status.indexOf('github pages подключён') !== -1);
+  }
+
+  async function publishGithubPagesDeploy(state, config, payload) {
+    var api = window.nsAPI || null;
+    if (!api || typeof api.publishGithubPages !== 'function') { setPublishProgress(0, '', false); updatePublishStatus('github', 'warn: GitHub API unavailable.'); return; }
+    updatePublishStatus('github', 'info: ' + t('Publishing to GitHub Pages…', 'Публикация в GitHub Pages…'));
+    try {
+      var res = await api.publishGithubPages({ token: readPublishSecretValue('github', config, 'token'), owner: config.owner, repository: config.repository, branch: config.branch || 'main', websiteUrl: config.websiteUrl, package: payload.package || {} });
+      if (!res || res.ok !== true) { setPublishProgress(0, '', false); updatePublishStatus('github', 'warn: ' + (res && res.message ? res.message : t('GitHub publish failed.', 'Ошибка публикации GitHub.'))); return; }
+      var fresh = readState();
+      fresh.site.publishSettings = normalizePublishSettings(fresh.site.publishSettings);
+      var cfg = fresh.site.publishSettings.providers.github || defaultPublishProviderConfig('github');
+      cfg.enabled = true; cfg.lastResult = 'ok'; cfg.lastPublishedAt = res.publishedAt || new Date().toISOString();
+      if (res.websiteUrl) cfg.websiteUrl = res.websiteUrl;
+      cfg.lastStatus = 'ok: ' + t('Published to GitHub Pages', 'Опубликовано в GitHub Pages') + (res.websiteUrl ? (' · ' + res.websiteUrl) : '');
+      fresh.site.publishSettings.providers.github = cfg;
+      writeState(fresh);
+      updatePublishStatus('github', cfg.lastStatus);
+    } catch (err) {
+      setPublishProgress(0, '', false);
+      updatePublishStatus('github', 'warn: ' + (err && err.message ? err.message : String(err)));
+    }
   }
 
   async function testCloudflarePagesConnection(config) {
@@ -6668,6 +6721,21 @@
       }
       setPublishProgress(72, t('Uploading to Cloudflare Pages…', 'Отправляем на Cloudflare Pages…'), activeTab === 'server' || activeTab === 'publish');
       await publishCloudflarePagesDeploy(state, config, payload);
+      setPublishProgress(100, t('Website published', 'Сайт опубликован'), activeTab === 'server' || activeTab === 'publish');
+      return;
+    }
+    if (providerId === 'github') {
+      if (!githubConnectionLooksVerified(config)) {
+        var ghCheck = await testGithubPagesConnection(config);
+        if (!ghCheck || ghCheck.ok !== true) { updatePublishStatus('github', ghCheck && ghCheck.status ? ghCheck.status : 'warn: Check GitHub first.'); return; }
+        state = readState(); state.site.publishSettings = normalizePublishSettings(state.site.publishSettings);
+        config = state.site.publishSettings.providers.github || defaultPublishProviderConfig('github');
+        if (ghCheck.patch) Object.assign(config, ghCheck.patch);
+        config.enabled = true; config.lastResult = 'ok'; config.lastStatus = ghCheck.status; config.lastTestedAt = new Date().toISOString();
+        state.site.publishSettings.providers.github = config; writeState(state);
+      }
+      setPublishProgress(72, t('Uploading to GitHub Pages…', 'Отправляем в GitHub Pages…'), activeTab === 'server' || activeTab === 'publish');
+      await publishGithubPagesDeploy(state, config, payload);
       setPublishProgress(100, t('Website published', 'Сайт опубликован'), activeTab === 'server' || activeTab === 'publish');
       return;
     }
@@ -8406,10 +8474,10 @@
       ], publishStarterButton());
     }
     if (providerId === 'github') {
-      return publishGuideBlock('GitHub Pages — after 1.0', 'GitHub Pages — после 1.0', [
-        { en: 'Repository upload is intentionally not presented as working in 1.0.', ru: 'Загрузка в репозиторий намеренно не показывается как рабочая в 1.0.' },
-        { en: 'Use the full-site ZIP now, or publish through Netlify, Cloudflare Pages, FTP, FTPS or SFTP.', ru: 'Сейчас используйте ZIP всего сайта либо Netlify, Cloudflare Pages, FTP, FTPS или SFTP.' },
-        { en: 'GitHub repository sync can be added after 1.0 without changing the site editor or build format.', ru: 'Синхронизацию GitHub-репозитория можно добавить после 1.0 без изменения редактора или формата сборки.' }
+      return publishGuideBlock('GitHub Pages flow', 'Логика GitHub Pages', [
+        { en: 'Create a GitHub repository and a Personal Access Token with repository write and Pages permissions.', ru: 'Создайте репозиторий на GitHub и Personal Access Token с правами записи в репозиторий и управления Pages.' },
+        { en: 'Enter Token, Owner, Repository and Branch here, then click Test connection.', ru: 'Введите Token, Owner, Repository и Branch, затем нажмите «Проверить подключение».' },
+        { en: 'First Publish uploads the site and enables GitHub Pages; later publishes send only changed files.', ru: 'Первая публикация загрузит сайт и включит GitHub Pages; следующие отправят только изменённые файлы.' }
       ], publishStarterButton());
     }
     if (providerId === 'gitlab') {
@@ -8502,9 +8570,11 @@
     var isRemoteProvider = isRemotePublishProvider(selected);
     var config = settings.providers[selected] || defaultPublishProviderConfig(selected);
     var meta = publishProviderMeta(selected);
-    var payload = createPublicationPayloadV091B(state, page || activePage(state));
-    var fileCount = Object.keys(payload.package || {}).length;
-    var providerCards = ['manual', 'own', 'netlify', 'cloudflare'].map(function (id) { return publishProviderCard(state, id); }).join('');
+    var cachedFiles = Array.isArray(settings.lastBuildFiles) ? settings.lastBuildFiles.length : 0;
+    var fileCount = cachedFiles || ((Array.isArray(state.pages) ? state.pages.length : 1) + 3);
+    var payload = { package: {} };
+    if (Array.isArray(settings.lastBuildFiles)) { settings.lastBuildFiles.forEach(function (fn) { payload.package[fn] = true; }); }
+    var providerCards = ['manual', 'own', 'netlify', 'cloudflare', 'github'].map(function (id) { return publishProviderCard(state, id); }).join('');
     var fields = publishFieldsForProvider(selected, config);
     var missingFields = publishMissingFields(config, meta);
     var ready = isPublishConfigured(selected, config, meta);
@@ -13980,9 +14050,7 @@
       openStudio();
     }, true);
     ensureLauncher();
-    setInterval(ensureLauncher, 1000);
-    var observer = new MutationObserver(function () { ensureLauncher(); });
-    observer.observe(document.documentElement || document.body, { childList: true, subtree: true });
+    setInterval(function () { if (!document.hidden) ensureLauncher(); }, 2500);
     window.IRGEZTNESiteStudioSafeV5 = {
       open: openStudio,
       openTab: openStudioTab,
@@ -14557,7 +14625,7 @@
       observer.observe(root, { childList: true, subtree: true, characterData: true });
       window.__irgeztneHideOldTemplatePreviewObserverV070D = observer;
     } catch (_) {}
-    window.setInterval(hideOldPreviewButtons, 900);
+    window.setInterval(function () { if (!document.hidden) hideOldPreviewButtons(); }, 2500);
   };
 
   if (document.readyState === 'loading') {

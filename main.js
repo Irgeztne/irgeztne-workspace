@@ -2,6 +2,10 @@ const { app, BrowserWindow, screen, Menu, Tray, nativeImage, ipcMain, shell, dia
 if (process.platform === 'linux' && process.env.APPIMAGE) {
   app.commandLine.appendSwitch('no-sandbox');
 }
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,WidgetLayering');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 const { spawn, spawnSync } = require('child_process');
 const path = require('path');
 
@@ -2752,6 +2756,100 @@ async function publishCloudflarePagesPackage(payload) {
 
 
 
+
+function parseGithubOwnerRepo(payload) {
+  let owner = sanitizePlainText(payload?.owner || '', 200).trim().replace(/^@+/, '');
+  let repo = String(payload?.repository || payload?.projectName || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '');
+  if (repo.includes('/')) {
+    const parts = repo.split('/').filter(Boolean);
+    if (!owner && parts[0]) owner = parts[0];
+    repo = parts[parts.length - 1] || '';
+  }
+  return { owner, repo };
+}
+
+function defaultGithubPagesUrl(owner, repo, fallback = '') {
+  const fb = String(fallback || '').trim();
+  if (/^https?:\/\//i.test(fb)) return fb;
+  if (!owner || !repo) return '';
+  return repo.toLowerCase() === `${owner.toLowerCase()}.github.io` ? `https://${owner}.github.io/` : `https://${owner}.github.io/${repo}/`;
+}
+
+async function fetchGithubJson(url, token, options = {}) {
+  const headers = Object.assign({
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'IRGEZTNE-Workspace'
+  }, options.headers || {});
+  const response = await fetch(url, Object.assign({ signal: AbortSignal.timeout(15000) }, options, { headers }));
+  const raw = await response.text();
+  let data = null;
+  try { data = raw ? JSON.parse(raw) : null; } catch { data = null; }
+  return { response, raw, data };
+}
+
+async function testGithubPagesConnection(payload) {
+  const token = sanitizePlainText(payload?.token || '', 20_000).trim();
+  const { owner, repo } = parseGithubOwnerRepo(payload);
+  const branch = sanitizePlainText(payload?.branch || 'main', 120).trim() || 'main';
+  if (!token) return { ok: false, status: 0, message: 'Missing GitHub Personal Access Token' };
+  if (!owner) return { ok: false, status: 0, message: 'Missing GitHub owner / username' };
+  if (!repo) return { ok: false, status: 0, message: 'Missing GitHub repository name' };
+  const repoUrl = 'https://' + ['api','github','com'].join('.') + '/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo);
+  let res;
+  try { res = await fetchGithubJson(repoUrl, token, { method: 'GET' }); }
+  catch (err) { return { ok: false, status: 0, message: err && err.message ? err.message : 'GitHub network error' }; }
+  if (!res.response.ok) return { ok: false, status: res.response.status, message: 'GitHub check failed: ' + (res.data?.message || res.response.status) };
+  if (res.data?.permissions?.push === false) return { ok: false, status: 403, message: 'GitHub token lacks push permission' };
+  let websiteUrl = defaultGithubPagesUrl(owner, repo, payload?.websiteUrl || '');
+  try {
+    const pRes = await fetchGithubJson(repoUrl + '/pages', token, { method: 'GET' });
+    if (pRes.response.ok && pRes.data?.html_url) websiteUrl = String(pRes.data.html_url);
+  } catch (_) {}
+  return { ok: true, status: res.response.status, owner, repository: repo, branch, websiteUrl, message: `GitHub connected: ${owner}/${repo} (${branch})` };
+}
+
+async function publishGithubPagesPackage(payload) {
+  const token = sanitizePlainText(payload?.token || '', 20_000).trim();
+  const { owner, repo } = parseGithubOwnerRepo(payload);
+  const branch = sanitizePlainText(payload?.branch || 'main', 120).trim() || 'main';
+  const check = await testGithubPagesConnection({ token, owner, repository: repo, branch, websiteUrl: payload?.websiteUrl });
+  if (!check.ok) return check;
+  const assets = packageEntriesToCloudflareAssets(payload?.package || {});
+  if (!assets.some((e) => e.name === 'index.html')) return { ok: false, status: 0, message: 'GitHub Pages needs index.html in root' };
+  if (!assets.some((e) => e.name === '.nojekyll')) assets.push({ name: '.nojekyll', path: '/.nojekyll', base64: '' });
+  const repoApi = 'https://' + ['api','github','com'].join('.') + '/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo);
+  let uploadedCount = 0;
+  for (const entry of assets) {
+    const cleanPath = String(entry.name || '').replace(/^\/+/, '');
+    if (!cleanPath) continue;
+    const fileUrl = repoApi + '/contents/' + cleanPath.split('/').map(encodeURIComponent).join('/');
+    const base64Content = String(entry.base64 || '');
+    let existingSha = '', existingContent = '';
+    const getRes = await fetchGithubJson(`${fileUrl}?ref=${encodeURIComponent(branch)}`, token, { method: 'GET' });
+    if (getRes.response.ok && getRes.data?.sha) {
+      existingSha = String(getRes.data.sha);
+      existingContent = String(getRes.data.content || '').replace(/\s+/g, '');
+    }
+    if (existingSha && existingContent === base64Content) continue;
+    const putBody = { message: `Publish ${cleanPath} via IRGEZTNE Workspace`, content: base64Content, branch };
+    if (existingSha) putBody.sha = existingSha;
+    const putRes = await fetchGithubJson(fileUrl, token, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(putBody) });
+    if (!putRes.response.ok) return { ok: false, status: putRes.response.status, message: `Failed ${cleanPath}: ` + (putRes.data?.message || putRes.response.status) };
+    uploadedCount += 1;
+  }
+  let websiteUrl = check.websiteUrl;
+  try {
+    const pagesCheck = await fetchGithubJson(repoApi + '/pages', token, { method: 'GET' });
+    if (pagesCheck.response.status === 404) {
+      const enRes = await fetchGithubJson(repoApi + '/pages', token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: { branch, path: '/' } }) });
+      if (enRes.response.ok && enRes.data?.html_url) websiteUrl = String(enRes.data.html_url);
+    } else if (pagesCheck.response.ok && pagesCheck.data?.html_url) websiteUrl = String(pagesCheck.data.html_url);
+  } catch (_) {}
+  return { ok: true, deployId: `gh-${Date.now()}`, state: 'published', websiteUrl, owner, repository: repo, branch, uploadedCount, files: assets.map((e) => e.name), publishedAt: new Date().toISOString() };
+}
+
 async function writePreviewPackage(payload) {
   const packageFiles = payload && payload.package && typeof payload.package === 'object' ? payload.package : {};
   const slugBase = sanitizeSlug(payload?.slug || payload?.title || 'preview');
@@ -3457,6 +3555,8 @@ function registerIpcHandlers() {
     assertTrustedSender(event);
     return publishCloudflarePagesPackage(payload);
   });
+  ipcMain.handle('ns:publish:githubTest', async (event, payload) => { assertTrustedSender(event); return testGithubPagesConnection(payload); });
+  ipcMain.handle('ns:publish:githubPages', async (event, payload) => { assertTrustedSender(event); return publishGithubPagesPackage(payload); });
 
   ipcMain.handle('ns:publish:remoteTest', async (event, payload) => {
     assertTrustedSender(event);
@@ -3632,11 +3732,23 @@ async function handleWorkspaceAssetRequest(request) {
   }
 }
 
-app.commandLine.appendSwitch('disable-renderer-backgrounding');
-app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
-app.commandLine.appendSwitch('disable-gpu-vsync');
-app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
-app.commandLine.appendSwitch('disable-background-timer-throttling');
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const wins = BrowserWindow.getAllWindows().filter((w) => w && !w.isDestroyed());
+    if (wins.length > 0) {
+      const w = wins[0];
+      if (w.isMinimized()) w.restore();
+      w.show();
+      w.focus();
+    } else if (typeof createWindow === 'function') {
+      createWindow();
+    }
+  });
+}
+
 app.whenReady().then(async () => {
   clearChatAttachmentOpenTempDir();
   clearWorkspaceFileOpenTempDir();

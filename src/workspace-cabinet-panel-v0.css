@@ -1915,3 +1915,125 @@ body.ir-wc-v0-ready .workspace-shell .workspace-shell-nav {
     grid-template-columns: 1fr !important;
   }
 }
+
+
+/* IRGEZTNE_INFO_PANEL_TIGHT_AND_CALENDAR_LABEL_V034 */
+#workspaceShell .workspace-shell-body,
+#workspaceShell .workspace-panel.active,
+#workspaceShell .ir-wc-v033c,
+#workspaceShell .ir-wc-v07 {
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+  margin-left: 0 !important;
+  max-width: 100% !important;
+}
+
+.ir-wc-v033c .ir-wc-calendar-toggle,
+.ir-wc-v033c .ir-wc-calendar-toggle-v033c,
+.ir-wc-v07 .ir-wc-calendar-toggle {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: flex-start !important;
+  gap: 2px !important;
+  padding: 7px 26px 7px 12px !important;
+  overflow: hidden !important;
+}
+
+.ir-wc-v033c .ir-wc-calendar-toggle strong,
+.ir-wc-v033c .ir-wc-calendar-toggle-v033c strong,
+.ir-wc-v07 .ir-wc-calendar-toggle strong {
+  order: 1 !important;
+  display: block !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  font-size: 13px !important;
+  line-height: 1.15 !important;
+  font-weight: 800 !important;
+  text-transform: capitalize !important;
+}
+
+.ir-wc-v033c .ir-wc-calendar-toggle span,
+.ir-wc-v033c .ir-wc-calendar-toggle-v033c span,
+.ir-wc-v07 .ir-wc-calendar-toggle span {
+  order: 2 !important;
+  display: block !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+  font-size: 10px !important;
+  line-height: 1.1 !important;
+  color: rgba(160, 190, 230, 0.78) !important;
+  letter-spacing: 0.04em !important;
+}
+
+.ir-wc-v033c .ir-wc-calendar-toggle em,
+.ir-wc-v033c .ir-wc-calendar-toggle-v033c em,
+.ir-wc-v07 .ir-wc-calendar-toggle em {
+  position: absolute !important;
+  right: 9px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+}
+
+
+/* IRGEZTNE_INFO_PANEL_V040D_FIX — clean two-line Calendar button & flush left edge */
+#workspaceShell .workspace-shell-body,
+#workspaceShell .workspace-panel.active,
+#workspaceShell .ir-wc-v040d,
+#workspaceShell [class*="ir-wc-v0"] {
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+  margin-left: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.ir-wc-calendar-toggle-v040d {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: flex-start !important;
+  gap: 2px !important;
+  padding: 7px 26px 7px 12px !important;
+  overflow: hidden !important;
+}
+
+.ir-wc-calendar-toggle-v040d strong {
+  order: 1 !important;
+  display: block !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  font-size: 13px !important;
+  line-height: 1.15 !important;
+  font-weight: 800 !important;
+  text-transform: capitalize !important;
+}
+
+.ir-wc-calendar-toggle-v040d span {
+  order: 2 !important;
+  display: block !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+  font-size: 10px !important;
+  line-height: 1.1 !important;
+  color: rgba(160, 190, 230, 0.82) !important;
+  letter-spacing: 0.04em !important;
+}
+
+.ir-wc-calendar-toggle-v040d em {
+  position: absolute !important;
+  right: 9px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+}

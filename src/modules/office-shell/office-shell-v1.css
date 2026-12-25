@@ -363,3 +363,81 @@ html[data-theme="light"] .ns-documents-v1__rich-editor a,body[data-theme="light"
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","DejaVu Sans",sans-serif;
   font-weight:700;
 }
+
+
+/* IRGEZTNE_OFFICE_COZY_POLISH_V107 — compact Office sub-nav & clean sidebar hierarchy */
+.ns-office-shell-v103 {
+  grid-template-rows:48px minmax(0,1fr) !important;
+}
+.ns-office-shell-v103__sidebar {
+  padding:4px 14px !important;
+  gap:12px !important;
+  background:linear-gradient(180deg,#0b192f,#091426) !important;
+}
+.ns-office-shell-v103__brand {
+  height:38px !important;
+  gap:8px !important;
+}
+.ns-office-shell-v103__brand-mark {
+  width:28px !important;
+  height:28px !important;
+  flex-basis:28px !important;
+  border-radius:8px !important;
+  font-size:11px !important;
+}
+.ns-office-shell-v103__brand-eyebrow {
+  font-size:9px !important;
+  line-height:1 !important;
+}
+.ns-office-shell-v103__brand-context strong {
+  font-size:13px !important;
+}
+.ns-office-shell-v103__nav {
+  gap:6px !important;
+}
+.ns-office-shell-v103__nav-item {
+  min-height:34px !important;
+  padding:0 11px !important;
+  gap:8px !important;
+  border-radius:9px !important;
+  font-size:13px !important;
+}
+.ns-office-shell-v103__nav-icon {
+  width:22px !important;
+  height:22px !important;
+  flex-basis:22px !important;
+  border-radius:6px !important;
+  font-size:11px !important;
+}
+.ns-documents-v1--office-shell .ns-documents-v1__object-browser {
+  padding:12px 10px !important;
+  gap:10px !important;
+}
+.ns-documents-v1__object-browser-head {
+  display:flex !important;
+  flex-direction:column !important;
+  gap:8px !important;
+}
+.ns-documents-v1__object-browser-actions {
+  display:grid !important;
+  grid-template-columns:1fr 1fr !important;
+  gap:6px !important;
+}
+.ns-documents-v1__object-browser-actions .ns-documents-v1__btn {
+  min-height:32px !important;
+  font-size:12px !important;
+  border-radius:8px !important;
+}
+.ns-documents-v1__object-browser-actions .ns-documents-v1__btn--danger,
+.ns-documents-v1__object-browser-actions [data-action*="delete"] {
+  grid-column:1 / -1 !important;
+  background:rgba(190,48,68,.12) !important;
+  border-color:rgba(225,75,95,.34) !important;
+  color:#ff9aa8 !important;
+}
+.ns-documents-v1__object-browser-actions .ns-documents-v1__btn--danger:hover,
+.ns-documents-v1__object-browser-actions [data-action*="delete"]:hover {
+  background:rgba(210,54,76,.22) !important;
+  border-color:rgba(240,95,115,.55) !important;
+  color:#ffd6dc !important;
+}
