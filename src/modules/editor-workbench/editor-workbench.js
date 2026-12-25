@@ -1713,6 +1713,16 @@
 
   // IRGEZTNE_MEDIA_EDIT_TRIGGER_V084P
   function decorateMediaBlocksV084P(root = editor) {
+    root.querySelectorAll('img').forEach((img) => {
+      if (img.closest('figure.ewb-image, figure.ewb-video, figure.ewb-video-card, .ewb-media-edit-trigger')) return;
+      const fig = document.createElement('figure');
+      fig.className = 'ewb-image';
+      fig.setAttribute('data-ewb-media-block', 'image');
+      if (img.parentNode) {
+        img.parentNode.insertBefore(fig, img);
+        fig.appendChild(img);
+      }
+    });
     root
       .querySelectorAll(
         'figure.ewb-image, figure.ewb-video, figure.ewb-video-card'
