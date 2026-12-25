@@ -434,11 +434,6 @@ function renderWorkspaceStartPane(state) {
           <strong>${startLang('Заметки', 'Notes')}</strong>
           <small>${startLang('Быстрые мысли, фрагменты, ссылки и рабочие черновики.', 'Quick thoughts, fragments, links and working drafts.')}</small>
         </button>
-        <button type="button" class="irgeztne-start-card irgeztne-start-card--rooms" data-open-section="rooms" title="Open compact Rooms">
-          <span class="irgeztne-start-icon">◌</span>
-          <strong>${startLang('Чат', 'Chat')}</strong>
-          <small>${startLang('Основа рабочего чата для быстрого проектного общения.', 'Work chat foundation for quick project communication.')}</small>
-        </button>
         <button type="button" class="irgeztne-start-card irgeztne-start-card--tasks" data-open-section="tasks" title="Open compact Tasks">
           <span class="irgeztne-start-icon">↗</span>
           <strong>${startLang('Задачи', 'Tasks')}</strong>
@@ -448,6 +443,11 @@ function renderWorkspaceStartPane(state) {
           <span class="irgeztne-start-icon">⚙</span>
           <strong>${startLang('Инструменты', 'Tools')}</strong>
           <small>${startLang('Практические помощники для файлов и рабочего процесса.', 'Practical helpers for files and workflow.')}</small>
+        </button>
+        <button type="button" class="irgeztne-start-card irgeztne-start-card--rooms" data-open-section="rooms" title="Open compact Rooms">
+          <span class="irgeztne-start-icon">◌</span>
+          <strong>${startLang('Чат', 'Chat')}</strong>
+          <small>${startLang('Основа рабочего чата для быстрого проектного общения.', 'Work chat foundation for quick project communication.')}</small>
         </button>
         <button type="button" class="irgeztne-start-card irgeztne-start-card--templates" data-open-section="marketplace" title="Open compact Templates">
           <span class="irgeztne-start-icon">▧</span>
