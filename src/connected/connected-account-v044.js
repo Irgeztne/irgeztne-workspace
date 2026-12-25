@@ -2211,5 +2211,5 @@
     btn.setAttribute('aria-label',msg);
   }
   lockMainAcc();
-  setInterval(lockMainAcc, 800);
+  setInterval(lockMainAcc, 5000);
 })();
