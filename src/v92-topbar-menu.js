@@ -315,7 +315,7 @@
 
   function checkLatestReleaseSilently() {
     try {
-      fetch('https://api.github.com/repos/Irgeztne/irgeztne-workspace/whats-new/latest', {
+      fetch('https://api.github.com/repos/Irgeztne/irgeztne-workspace/releases/latest', {
         headers: { 'Accept': 'application/vnd.github+json' }
       })
         .then(function (r) { return r.ok ? r.json() : null; })
