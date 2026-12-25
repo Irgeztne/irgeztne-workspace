@@ -8,7 +8,7 @@ Version **1.0.1** is available for Linux (`.deb`, `.AppImage`), Windows (`.exe`)
 
 ## Workspace Modules
 
-- **Available in 1.0.1:** Files, Projects, Office, Notes, Tasks, Tools, Built-in Browser, Web Studio (with 6 templates and 4 publishing options: Local ZIP, Netlify, Cloudflare Pages, Own Hosting SFTP/FTPS), and Workspace Backup & Migration.
+- **Available in 1.0.1:** Files, Projects, Office, Notes, Tasks, Tools, Built-in Browser, Web Studio (with 6 templates and 5 publishing options: Local ZIP, Hosting (SFTP/FTPS), Netlify, Cloudflare Pages, and GitHub Pages), and Workspace Backup & Migration.
 - **Coming Soon:** Workshop, Chat, and IRGEZTNE Account.
 
 ## Documentation & Security
