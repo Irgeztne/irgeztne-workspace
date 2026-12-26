@@ -2,7 +2,12 @@ const { app, BrowserWindow, screen, Menu, Tray, nativeImage, ipcMain, shell, dia
 if (process.platform === 'linux' && process.env.APPIMAGE) {
   app.commandLine.appendSwitch('no-sandbox');
 }
-app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,WidgetLayering');
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,WidgetLayering,Vulkan');
+  app.commandLine.appendSwitch('disable-gpu-compositing');
+} else {
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,WidgetLayering');
+}
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
