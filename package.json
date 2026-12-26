@@ -107,7 +107,14 @@
         "build/linux/copyright=/usr/share/doc/irgeztne-workspace/copyright"
       ]
     },
-    "executableName": "irgeztne-workspace"
+    "executableName": "irgeztne-workspace",
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "IRGEZTNE Workspace"
+    }
   },
   "productName": "IRGEZTNE Workspace",
   "homepage": "https://irgeztne.com",
