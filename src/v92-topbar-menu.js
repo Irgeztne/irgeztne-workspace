@@ -284,7 +284,7 @@
 
   
   // IRGEZTNE_LIVE_UPDATE_DOT_V1
-  var CURRENT_APP_VERSION = '1.0.0';
+  var CURRENT_APP_VERSION = (window.nsAPI && typeof window.nsAPI.getAppVersion === 'function' && window.nsAPI.getAppVersion()) || '1.0.1';
   var latestAvailableVersion = '';
 
   function compareSemver(a, b) {
@@ -307,9 +307,10 @@
     }
     if (updBtn) {
       updBtn.classList.toggle('has-update-item', hasUpdate);
+      LINKS.updates.url = hasUpdate ? 'https://irgeztne.com' : 'https://irgeztne.com';
       updBtn.innerHTML = hasUpdate
         ? escapeHtml(t('updates')) + ' <span class="irg-update-badge">v' + escapeHtml(latestAvailableVersion) + '</span>'
-        : escapeHtml(t('updates'));
+        : escapeHtml(t('updates')) + ' <span style="opacity:.65;font-size:11px;margin-left:6px">v' + escapeHtml(CURRENT_APP_VERSION) + '</span>';
     }
   }
 
