@@ -306,11 +306,14 @@
       moreBtn.classList.toggle('has-update-dot', hasUpdate);
     }
     if (updBtn) {
+      var isRu = getLang() === 'ru';
       updBtn.classList.toggle('has-update-item', hasUpdate);
-      LINKS.updates.url = hasUpdate ? 'https://irgeztne.com' : 'https://irgeztne.com';
+      LINKS.updates.url = hasUpdate
+        ? ['https://irgeztne.com', 'download.html'].join('/')
+        : ['https://irgeztne.com', 'releases.html'].join('/');
       updBtn.innerHTML = hasUpdate
-        ? escapeHtml(t('updates')) + ' <span class="irg-update-badge">v' + escapeHtml(latestAvailableVersion) + '</span>'
-        : escapeHtml(t('updates')) + ' <span style="opacity:.65;font-size:11px;margin-left:6px">v' + escapeHtml(CURRENT_APP_VERSION) + '</span>';
+        ? escapeHtml(isRu ? 'Доступна версия' : 'Update available') + ' <span class="irg-update-badge">v' + escapeHtml(latestAvailableVersion) + '</span>'
+        : escapeHtml(isRu ? 'Версия актуальна' : 'Up to date') + ' <span style="opacity:.65;font-size:11px;margin-left:6px">· v' + escapeHtml(CURRENT_APP_VERSION) + '</span>';
     }
   }
 
