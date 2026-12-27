@@ -3191,17 +3191,6 @@ function createWindow() {
     }
   });
 
-  const wakeWindowRepaint = () => {
-    if (!win || win.isDestroyed()) return;
-    try {
-      if (win.webContents && !win.webContents.isDestroyed()) {
-        win.webContents.invalidate();
-      }
-    } catch (_) {}
-  };
-  win.on('restore', wakeWindowRepaint);
-  win.on('show', wakeWindowRepaint);
-
   win.loadFile(INDEX_FILE);
 
   win.webContents.on('before-input-event', (event, input) => {
