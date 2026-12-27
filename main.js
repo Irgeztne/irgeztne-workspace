@@ -3131,9 +3131,9 @@ function computeInitialWindowMetrics() {
   let rawScale = Math.min(initialWidth / 1380, initialHeight / 880);
   const dpiScale = Number(primaryDisplay.scaleFactor || 1);
   if (process.platform !== 'linux' && dpiScale > 1.05) {
-    rawScale = rawScale / Math.min(1.35, 1 + (dpiScale - 1) * 0.65);
+    rawScale = Math.max(rawScale, 0.92);
   }
-  const minZoom = process.platform === 'linux' ? 0.78 : 0.68;
+  const minZoom = process.platform === 'linux' ? 0.78 : (dpiScale > 1.05 ? 0.92 : 0.85);
   const defaultZoom = rawScale >= 0.98
     ? 1.0
     : Math.max(minZoom, Math.min(1.0, Number(rawScale.toFixed(2))));
