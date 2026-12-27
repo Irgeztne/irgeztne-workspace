@@ -510,6 +510,16 @@
       }
     });
 
+    window.addEventListener("blur", () => {
+      closeSourceDropdown();
+    });
+
+    document.addEventListener("focusin", (event) => {
+      if (event.target && event.target.tagName === "WEBVIEW") {
+        closeSourceDropdown();
+      }
+    });
+
     window.addEventListener("resize", () => {
       clampWorkspaceWidth();
       applyWorkspaceWidth();

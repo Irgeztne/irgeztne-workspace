@@ -330,11 +330,11 @@ textarea {
 
 .source-dropdown {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 6px);
   left: 6px;
-  width: 210px;
-  padding: 8px;
-  border-radius: 16px;
+  width: 152px;
+  padding: 6px;
+  border-radius: 14px;
   border: 1px solid var(--line-strong);
   background: linear-gradient(180deg, rgba(12, 23, 47, 0.98), rgba(8, 17, 33, 0.98));
   box-shadow: var(--shadow-2);
@@ -343,9 +343,10 @@ textarea {
 
 .source-option {
   width: 100%;
-  padding: 11px 12px;
+  padding: 8px 10px;
   margin: 0;
-  border-radius: 12px;
+  border-radius: 10px;
+  font-size: 13px;
   text-align: left;
   color: var(--text-1);
   background: transparent;
