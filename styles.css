@@ -11506,3 +11506,22 @@ body.is-workspace-full-module-open[data-workspace-full-module="account"] .cabine
 .platform-win32 .topbar-row--tabs {
   padding-right: 144px !important;
 }
+
+/* Clearer, larger topbar tab, source selector & address bar typography */
+.tab-btn .tab-title {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+}
+
+.source-trigger-label {
+  font-size: 14.5px !important;
+}
+
+.source-option {
+  font-size: 14px !important;
+  padding: 9px 11px !important;
+}
+
+.address-input {
+  font-size: 14.5px !important;
+}
