@@ -675,7 +675,30 @@
       ? await core.getWidgetResult(state.countryId, { mode: state.mode, refreshSources: settings?.refreshSources === true })
       : { payload: await core?.getWidget?.(state.countryId, { mode: state.mode }), state: 'official', error: null };
     if (!stateByRoot.has(root) || requestId !== state.requestId) return;
-    if (result?.payload) state.payload = result.payload;
+    if (result?.payload) {
+      const prevPayload = state.payload;
+      const nextPayload = result.payload;
+      const prevIso2 = String(prevPayload?.country?.iso2 || '').toUpperCase();
+      const nextIso2 = String(nextPayload?.country?.iso2 || '').toUpperCase();
+      if (prevPayload && prevIso2 && prevIso2 === nextIso2 && Array.isArray(prevPayload.metrics) && Array.isArray(nextPayload.metrics)) {
+        const isMetricUsable = function (m) {
+          return m && m.available !== false && m.value != null && validPoints(m.series?.points).length >= 2;
+        };
+        nextPayload.metrics = nextPayload.metrics.map(function (nextMetric) {
+          if (isMetricUsable(nextMetric)) return nextMetric;
+          const fallbackMetric = prevPayload.metrics.find(function (m) { return m && m.id === nextMetric?.id; });
+          if (isMetricUsable(fallbackMetric)) {
+            const cloned = JSON.parse(JSON.stringify(fallbackMetric));
+            if (cloned.series && Array.isArray(cloned.series.points) && cloned.series.points.length) {
+              cloned.series.points[cloned.series.points.length - 1].status = 'cached';
+            }
+            return cloned;
+          }
+          return nextMetric;
+        });
+      }
+      state.payload = nextPayload;
+    }
     state.requestState = result?.state || (result?.payload ? 'official' : 'error');
     state.lastError = result?.error || null;
     state.loading = false;
